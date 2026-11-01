@@ -6,15 +6,15 @@
 
     <groupId>dev.demonz</groupId>
     <artifactId>ZDiscord</artifactId>
-    <version>1.5.0</version>
+    <version>1.6.0</version>
     <packaging>jar</packaging>
 
     <name>ZDiscord</name>
-    <description>Discord integration for Minecraft servers (Paper, Folia, Spigot)</description>
+    <description>Discord integration for Minecraft 26.x servers (Paper, Folia, Spigot, Purpur and hybrid mod loaders)</description>
     <url>https://github.com/DemonZ-Development/ZDiscord</url>
 
     <properties>
-        <java.version>17</java.version>
+        <java.version>25</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>${java.version}</maven.compiler.release>
     </properties>
@@ -43,14 +43,14 @@
         <dependency>
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
-            <version>1.20.4-R0.1-SNAPSHOT</version>
+            <version>26.4.1.build.77-alpha</version>
             <scope>provided</scope>
         </dependency>
 
         <dependency>
             <groupId>org.spigotmc</groupId>
             <artifactId>spigot-api</artifactId>
-            <version>1.20.4-R0.1-SNAPSHOT</version>
+            <version>26.4.1-R0.1-SNAPSHOT</version>
             <scope>provided</scope>
         </dependency>
 

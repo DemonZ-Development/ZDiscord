@@ -1,8 +1,8 @@
 name: ZDiscord
 version: '${project.version}'
 main: dev.demonz.zdiscord.ZDiscord
-api-version: '1.20'
-description: Discord integration for Minecraft servers
+api-version: '26.1'
+description: Discord integration for Minecraft 26.x servers
 author: DemonZ Development
 website: https://demonz.org
 
@@ -15,11 +15,16 @@ softdepend:
   - Geyser-Spigot
   - Onlysleep
   - RedstoneReboot
+  - Youer
+  - Cardboard
+  - Mohist
+  - Arclight
+  - Magma
 
 commands:
   zdiscord:
     description: ZDiscord command
-    usage: /<command> [reload|status|diagnostics|link|embed|ticket|halloween|panel|lockdown|update|dump]
+    usage: /<command> [reload|status|diagnostics|link|unlink|embed|ticket|halloween|winter|festivals|roles|panel|lockdown|update|dump]
     aliases: [zd]
   link:
     description: Link your Minecraft account to Discord
@@ -58,6 +63,15 @@ permissions:
   zdiscord.halloween:
     description: Allows viewing Halloween event status, personal points, and standings
     default: true
+  zdiscord.winter:
+    description: Allows viewing winter event status, snowflakes, and standings
+    default: true
+  zdiscord.festivals:
+    description: Allows viewing festival countdowns and dates
+    default: true
+  zdiscord.roles:
+    description: Allows managing Discord to LuckPerms role sync
+    default: op
   zdiscord.embed:
     description: Allows sending custom Discord embeds
     default: op

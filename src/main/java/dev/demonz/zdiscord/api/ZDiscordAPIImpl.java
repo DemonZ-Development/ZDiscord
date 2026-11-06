@@ -1,13 +1,16 @@
 package dev.demonz.zdiscord.api;
 
 import dev.demonz.zdiscord.ZDiscord;
+import dev.demonz.zdiscord.api.events.ZDiscordBroadcastEvent;
 import dev.demonz.zdiscord.api.model.LeaderboardEntry;
 import dev.demonz.zdiscord.api.model.PlayerProfile;
 import dev.demonz.zdiscord.api.model.EmbedData;
+import dev.demonz.zdiscord.api.model.ServerInfo;
 import dev.demonz.zdiscord.modules.FollowModule;
 import dev.demonz.zdiscord.modules.LeaderboardModule;
 import dev.demonz.zdiscord.modules.LinkModule;
 import dev.demonz.zdiscord.util.PlayerProfileBuilder;
+import dev.demonz.zdiscord.util.ServerPlatform;
 import org.bukkit.Bukkit;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Message;
@@ -15,6 +18,7 @@ import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -171,5 +175,71 @@ public final class ZDiscordAPIImpl implements ZDiscordAPI {
     public void setStat(UUID playerUUID, String stat, long value) {
         LeaderboardModule lm = plugin.getLeaderboardModule();
         if (lm != null) lm.setStat(playerUUID, stat, value);
+    }
+
+    @Override
+    public ServerInfo getServerInfo() {
+        ServerPlatform platform = plugin.getServerPlatform();
+        if (platform == null) {
+            return new ServerInfo("Bukkit", "unknown", "unknown", 0,
+                    Set.of(), false, false, false);
+        }
+        return new ServerInfo(platform.software(), platform.minecraftVersion(),
+                platform.bukkitVersion(), platform.javaMajor(), platform.modLoaders(),
+                platform.hybrid(), platform.minecraftSupported(), platform.javaSupported(),
+                platform.loaderVersions(), platform.loadedMods());
+    }
+
+    @Override
+    public Set<String> getActiveModules() {
+        Set<String> modules = new LinkedHashSet<>();
+        if (plugin.getStatusModule() != null) modules.add("status");
+        if (plugin.getLiveStatsModule() != null) modules.add("live-stats");
+        if (plugin.getLeaderboardModule() != null) modules.add("leaderboard");
+        if (plugin.getTicketModule() != null) modules.add("tickets");
+        if (plugin.getLinkModule() != null) modules.add("linking");
+        if (plugin.getAntiRaidModule() != null) modules.add("anti-raid");
+        if (plugin.getPerformanceModule() != null) modules.add("performance");
+        if (plugin.getReactionRoleModule() != null) modules.add("reaction-roles");
+        if (plugin.getEmbedBuilderModule() != null) modules.add("embed-builder");
+        if (plugin.getCommandLoggerModule() != null) modules.add("command-logger");
+        if (plugin.getStaffChatModule() != null) modules.add("staff-chat");
+        if (plugin.getVoiceStatusModule() != null) modules.add("voice-status");
+        if (plugin.getConsoleModule() != null) modules.add("console");
+        if (plugin.getFollowModule() != null) modules.add("follow");
+        if (plugin.getConfessionModule() != null) modules.add("confessions");
+        if (plugin.getIntegrationModule() != null) modules.add("integrations");
+        if (plugin.getHalloweenModule() != null) modules.add("halloween");
+        if (plugin.getWinterModule() != null) modules.add("winter");
+        if (plugin.getRoleSyncModule() != null) modules.add("role-sync");
+        if (plugin.getFestivalModule() != null) modules.add("festivals");
+        if (plugin.getCraftyAIModule() != null) modules.add("craftyai");
+        return Collections.unmodifiableSet(modules);
+    }
+
+    @Override
+    public boolean unlinkAccount(UUID playerUUID) {
+        LinkModule lm = plugin.getLinkModule();
+        if (lm == null || playerUUID == null || !lm.isLinked(playerUUID)) return false;
+        lm.unlink(playerUUID);
+        return true;
+    }
+
+    @Override
+    public int broadcastToMinecraft(String message) {
+        if (message == null || message.isBlank()) return 0;
+        ZDiscordBroadcastEvent event = new ZDiscordBroadcastEvent("api", message);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled()) return 0;
+        String delivered = event.getMessage();
+        if (delivered == null || delivered.isBlank()) return 0;
+        int count = 0;
+        for (var player : plugin.getServer().getOnlinePlayers()) {
+            count++;
+            plugin.getPlatformAdapter().runForEntity(player, () -> {
+                if (player.isOnline()) player.sendMessage(delivered);
+            });
+        }
+        return count;
     }
 }

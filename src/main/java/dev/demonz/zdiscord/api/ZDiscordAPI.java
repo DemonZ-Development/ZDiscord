@@ -3,6 +3,7 @@ package dev.demonz.zdiscord.api;
 import dev.demonz.zdiscord.api.model.LeaderboardEntry;
 import dev.demonz.zdiscord.api.model.PlayerProfile;
 import dev.demonz.zdiscord.api.model.EmbedData;
+import dev.demonz.zdiscord.api.model.ServerInfo;
 
 import java.util.List;
 import java.util.Set;
@@ -45,4 +46,12 @@ public interface ZDiscordAPI {
     void incrementStat(UUID playerUUID, String stat, long amount);
 
     void setStat(UUID playerUUID, String stat, long value);
+
+    ServerInfo getServerInfo();
+
+    Set<String> getActiveModules();
+
+    boolean unlinkAccount(UUID playerUUID);
+
+    int broadcastToMinecraft(String message);
 }

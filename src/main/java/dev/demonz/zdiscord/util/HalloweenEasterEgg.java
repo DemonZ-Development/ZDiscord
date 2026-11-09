@@ -42,6 +42,8 @@ public final class HalloweenEasterEgg implements AutoCloseable {
     private final Consumer<String> console;
     private final Runnable notifyOperators;
     private final PhaseListener phases;
+    private final String label;
+    private final String greeting;
     private final Set<UUID> greetedPlayers = new HashSet<>();
     private final Set<LocalDate> openedWindows = new HashSet<>();
     private final Set<LocalDate> finalisedWindows = new HashSet<>();
@@ -69,29 +71,48 @@ public final class HalloweenEasterEgg implements AutoCloseable {
 
     public HalloweenEasterEgg(String name, Consumer<String> console, Runnable notifyOperators,
                               HalloweenWindow window, PhaseListener phases, ZoneId zone) {
+        this(name, console, notifyOperators, window, phases, zone, "Halloween", "Happy Halloween!");
+    }
+
+    public HalloweenEasterEgg(String name, Consumer<String> console, Runnable notifyOperators,
+                              HalloweenWindow window, PhaseListener phases, ZoneId zone,
+                              String label, String greeting) {
         this(Clock.system(zone == null ? ZoneId.systemDefault() : zone),
-                newDaemonExecutor(name), console, notifyOperators, window, phases);
+                newDaemonExecutor(name, label), console, notifyOperators, window, phases,
+                label, greeting);
     }
 
     HalloweenEasterEgg(Clock clock, ScheduledExecutorService executor,
                        Consumer<String> console, Runnable notifyOperators) {
-        this(clock, executor, console, notifyOperators, HalloweenWindow.DEFAULT, NO_PHASES);
+        this(clock, executor, console, notifyOperators, HalloweenWindow.DEFAULT, NO_PHASES,
+                "Halloween", "Happy Halloween!");
     }
 
     HalloweenEasterEgg(Clock clock, ScheduledExecutorService executor,
                        Consumer<String> console, Runnable notifyOperators,
                        HalloweenWindow window, PhaseListener phases) {
+        this(clock, executor, console, notifyOperators, window, phases,
+                "Halloween", "Happy Halloween!");
+    }
+
+    HalloweenEasterEgg(Clock clock, ScheduledExecutorService executor,
+                       Consumer<String> console, Runnable notifyOperators,
+                       HalloweenWindow window, PhaseListener phases,
+                       String label, String greeting) {
         this.clock = clock;
         this.executor = executor;
         this.console = console;
         this.notifyOperators = notifyOperators;
         this.window = window == null ? HalloweenWindow.DEFAULT : window;
         this.phases = phases == null ? NO_PHASES : phases;
+        this.label = label == null || label.isBlank() ? "Halloween" : label;
+        this.greeting = greeting == null || greeting.isBlank() ? "Happy Halloween!" : greeting;
     }
 
-    private static ScheduledExecutorService newDaemonExecutor(String name) {
+    private static ScheduledExecutorService newDaemonExecutor(String name, String label) {
+        String threadLabel = label == null || label.isBlank() ? "Halloween" : label;
         return Executors.newSingleThreadScheduledExecutor(task -> {
-            Thread thread = new Thread(task, name + "-Halloween");
+            Thread thread = new Thread(task, name + "-" + threadLabel);
             thread.setDaemon(true);
             return thread;
         });
@@ -155,20 +176,20 @@ public final class HalloweenEasterEgg implements AutoCloseable {
                     greetedPlayers.clear();
                 }
                 LocalDate announced = startFor;
-                console.accept("Happy Halloween!");
+                console.accept(greeting);
                 fire(() -> phases.onWindowOpen(announced));
             }
             if (!running) return;
             try {
                 notifyOperators.run();
             } catch (RuntimeException failure) {
-                console.accept("Could not deliver Halloween greeting: " + failure.getMessage());
+                console.accept("Could not deliver " + label + " greeting: " + failure.getMessage());
             }
         } else {
             long days = current.daysUntilStart(today);
             LocalDate upcoming = current.nextStartOnOrAfter(today);
             if (startup && current.isCountdownMonth(today)) {
-                console.accept("Halloween in " + days + (days == 1 ? " day!" : " days!"));
+                console.accept(label + " in " + days + (days == 1 ? " day!" : " days!"));
             }
             fire(() -> phases.onCountdown((int) days, upcoming));
         }
@@ -186,7 +207,7 @@ public final class HalloweenEasterEgg implements AutoCloseable {
         try {
             action.run();
         } catch (RuntimeException failure) {
-            console.accept("Halloween phase callback failed: " + failure.getMessage());
+            console.accept(label + " phase callback failed: " + failure.getMessage());
         }
     }
 
@@ -227,7 +248,7 @@ public final class HalloweenEasterEgg implements AutoCloseable {
             greetedPlayers.clear();
         }
         if (greetedPlayers.contains(playerId)) return;
-        sendMessage.accept("Happy Halloween!");
+        sendMessage.accept(greeting);
         greetedPlayers.add(playerId);
     }
 

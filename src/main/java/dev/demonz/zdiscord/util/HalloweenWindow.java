@@ -44,6 +44,18 @@ public record HalloweenWindow(MonthDay start, MonthDay end) {
         }
     }
 
+    public String formatStart() {
+        return formatMonthDay(start);
+    }
+
+    public String formatEnd() {
+        return formatMonthDay(end);
+    }
+
+    public static String formatMonthDay(MonthDay value) {
+        return String.format(java.util.Locale.ROOT, "%02d-%02d", value.getMonthValue(), value.getDayOfMonth());
+    }
+
     public LocalDate startIn(int year) {
         return start.atYear(year);
     }

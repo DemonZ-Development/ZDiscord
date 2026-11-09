@@ -12,7 +12,6 @@ import java.util.Set;
 
 public final class HalloweenHuntRules {
 
-    private static final String HUNTING = "halloween.hunting.";
     private static final Set<EntityType> BOSSES = Set.of(
             EntityType.WITHER, EntityType.ENDER_DRAGON, EntityType.ELDER_GUARDIAN);
     private static final Set<GameMode> DEFAULT_EXCLUDED_MODES = Set.of(
@@ -27,15 +26,21 @@ public final class HalloweenHuntRules {
     private final boolean countSpawnerMobs;
 
     public HalloweenHuntRules(ConfigurationSection config) {
-        Objects.requireNonNull(config, "config");
-        bossMultiplier = Math.max(1, config.getInt("halloween.boss-multiplier", 5));
+        this(config, "halloween");
+    }
 
-        List<String> configuredWorlds = stringEntries(config, "worlds");
+    public HalloweenHuntRules(ConfigurationSection config, String section) {
+        Objects.requireNonNull(config, "config");
+        String root = Objects.requireNonNull(section, "section") + ".";
+        String hunting = root + "hunting.";
+        bossMultiplier = Math.max(1, config.getInt(root + "boss-multiplier", 5));
+
+        List<String> configuredWorlds = stringEntries(config, hunting, "worlds");
         worlds = Set.copyOf(configuredWorlds);
-        restrictWorlds = isRestriction(config, "worlds");
+        restrictWorlds = isRestriction(config, hunting, "worlds");
 
         EnumSet<GameMode> modes = EnumSet.noneOf(GameMode.class);
-        String modesPath = HUNTING + "excluded-game-modes";
+        String modesPath = hunting + "excluded-game-modes";
         Object configuredModes = config.get(modesPath);
         boolean invalidModes = !(configuredModes instanceof List<?>);
         if (configuredModes instanceof List<?> values) {
@@ -55,8 +60,8 @@ public final class HalloweenHuntRules {
         if (invalidModes) modes.addAll(DEFAULT_EXCLUDED_MODES);
         excludedGameModes = Set.copyOf(modes);
 
-        List<String> configuredMobs = stringEntries(config, "mob-types");
-        restrictMobTypes = isRestriction(config, "mob-types");
+        List<String> configuredMobs = stringEntries(config, hunting, "mob-types");
+        restrictMobTypes = isRestriction(config, hunting, "mob-types");
         EnumSet<EntityType> types = EnumSet.noneOf(EntityType.class);
         for (String value : configuredMobs) {
             try {
@@ -66,18 +71,18 @@ public final class HalloweenHuntRules {
             }
         }
         mobTypes = Set.copyOf(types);
-        countSpawnerMobs = config.getBoolean(HUNTING + "count-spawner-mobs", false);
+        countSpawnerMobs = config.getBoolean(hunting + "count-spawner-mobs", false);
     }
 
-    private static List<String> stringEntries(ConfigurationSection config, String key) {
-        return config.getList(HUNTING + key, List.of()).stream()
+    private static List<String> stringEntries(ConfigurationSection config, String hunting, String key) {
+        return config.getList(hunting + key, List.of()).stream()
                 .filter(String.class::isInstance)
                 .map(String.class::cast)
                 .toList();
     }
 
-    private static boolean isRestriction(ConfigurationSection config, String key) {
-        String path = HUNTING + key;
+    private static boolean isRestriction(ConfigurationSection config, String hunting, String key) {
+        String path = hunting + key;
         if (!config.contains(path)) return false;
         Object configured = config.get(path);
 

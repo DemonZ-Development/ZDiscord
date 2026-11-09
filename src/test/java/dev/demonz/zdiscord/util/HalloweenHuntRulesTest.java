@@ -22,6 +22,19 @@ class HalloweenHuntRulesTest {
     }
 
     @Test
+    void customSectionReadsWinterRules() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("winter.hunting.mob-types", List.of("ZOMBIE", "WITHER"));
+        config.set("winter.boss-multiplier", 3);
+        HalloweenHuntRules rules = new HalloweenHuntRules(config, "winter");
+
+        assertEquals(1, rules.pointsFor(EntityType.ZOMBIE, true, GameMode.SURVIVAL, "world", false));
+        assertEquals(0, rules.pointsFor(EntityType.SKELETON, true, GameMode.SURVIVAL, "world", false));
+        assertEquals(3, rules.pointsFor(EntityType.WITHER, false, GameMode.SURVIVAL, "world", false));
+        assertEquals(0, rules.pointsFor(EntityType.ZOMBIE, true, GameMode.CREATIVE, "world", false));
+    }
+
+    @Test
     void bossesCountEvenWithoutTheHostileMarker() {
         HalloweenHuntRules rules = new HalloweenHuntRules(new YamlConfiguration());
 

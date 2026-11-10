@@ -13,9 +13,9 @@ import java.util.UUID;
 
 public final class HalloweenHunt {
 
-    private static final String TALLY_STAT = "halloween_kills";
-    private static final String WINDOW_MARKER_KEY = "halloween.window-start";
-    private static final String FINALE_MARKER_PREFIX = "halloween.finale.";
+    private final String tallyStat;
+    private final String windowMarkerKey;
+    private final String finaleMarkerPrefix;
 
     private final StorageManager storage;
     private final Map<UUID, Long> scores = new HashMap<>();
@@ -23,11 +23,19 @@ public final class HalloweenHunt {
     private String windowMarker;
 
     public HalloweenHunt(StorageManager storage) {
+        this(storage, "halloween_kills", "halloween");
+    }
+
+    public HalloweenHunt(StorageManager storage, String tallyStat, String markerPrefix) {
         this.storage = Objects.requireNonNull(storage, "storage");
-        windowMarker = storage.getData(WINDOW_MARKER_KEY, "");
+        this.tallyStat = Objects.requireNonNull(tallyStat, "tallyStat");
+        String prefix = Objects.requireNonNull(markerPrefix, "markerPrefix");
+        this.windowMarkerKey = prefix + ".window-start";
+        this.finaleMarkerPrefix = prefix + ".finale.";
+        windowMarker = storage.getData(windowMarkerKey, "");
         storage.loadStats().forEach((uuid, stats) -> {
-            if (stats.containsKey(TALLY_STAT)) {
-                scores.put(uuid, Math.max(0L, stats.get(TALLY_STAT)));
+            if (stats.containsKey(this.tallyStat)) {
+                scores.put(uuid, Math.max(0L, stats.get(this.tallyStat)));
             }
         });
     }
@@ -38,9 +46,9 @@ public final class HalloweenHunt {
         if (marker.equals(windowMarker)) return false;
 
         for (UUID uuid : scores.keySet()) {
-            storage.saveStat(uuid, TALLY_STAT, 0L);
+            storage.saveStat(uuid, tallyStat, 0L);
         }
-        storage.setData(WINDOW_MARKER_KEY, marker);
+        storage.setData(windowMarkerKey, marker);
         windowMarker = marker;
         scores.clear();
         return true;
@@ -55,7 +63,7 @@ public final class HalloweenHunt {
         if (amount <= 0L || before == Long.MAX_VALUE) return before;
 
         long after = amount > Long.MAX_VALUE - before ? Long.MAX_VALUE : before + amount;
-        storage.saveStat(uuid, TALLY_STAT, after);
+        storage.saveStat(uuid, tallyStat, after);
         scores.put(uuid, after);
         return after;
     }
@@ -79,7 +87,7 @@ public final class HalloweenHunt {
             return false;
         }
 
-        String finaleKey = FINALE_MARKER_PREFIX + windowStart;
+        String finaleKey = finaleMarkerPrefix + windowStart;
         if (!storage.getData(finaleKey, "").isEmpty()) return false;
         storage.setData(finaleKey, "claimed");
         claimedFinales.add(windowStart);

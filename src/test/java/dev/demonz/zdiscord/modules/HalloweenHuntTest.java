@@ -71,6 +71,23 @@ class HalloweenHuntTest {
     }
 
     @Test
+    void customSeasonalPrefixKeepsWinterDataSeparateFromHalloween() {
+        YamlStorage storage = openStorage();
+        HalloweenHunt winter = new HalloweenHunt(storage, "winter_snowflakes", "winter");
+        assertTrue(winter.beginWindow(WINDOW_START));
+        winter.addScore(ALICE, 7L);
+
+        assertEquals(7L, winter.score(ALICE));
+        assertEquals(WINDOW_START.toString(), storage.getData("winter.window-start"));
+        assertFalse(new HalloweenHunt(storage, "winter_snowflakes", "winter").beginWindow(WINDOW_START));
+
+        HalloweenHunt halloween = new HalloweenHunt(storage);
+        assertEquals(0L, halloween.score(ALICE));
+        assertTrue(halloween.beginWindow(WINDOW_START));
+        assertEquals(7L, winter.score(ALICE));
+    }
+
+    @Test
     void aNewWindowResetsOnlySeasonalScoresAndPersistsItsMarker() {
         YamlStorage storage = openStorage();
         storage.saveStat(ALICE, "halloween_kills", 12L);

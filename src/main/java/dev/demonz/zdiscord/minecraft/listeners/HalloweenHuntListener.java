@@ -22,8 +22,11 @@ public final class HalloweenHuntListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onMobDeath(EntityDeathEvent event) {
+        if (event.getEntity() instanceof Player) return;
         var hunt = plugin.getHalloweenModule();
-        if (hunt != null && !(event.getEntity() instanceof Player)) hunt.recordKill(event.getEntity());
+        if (hunt != null) hunt.recordKill(event.getEntity());
+        var winter = plugin.getWinterModule();
+        if (winter != null) winter.recordKill(event.getEntity());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

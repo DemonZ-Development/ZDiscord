@@ -7,6 +7,7 @@ import dev.demonz.zdiscord.util.HalloweenHuntRules;
 import dev.demonz.zdiscord.util.HalloweenWindow;
 import dev.demonz.zdiscord.util.HeadUtil;
 import dev.demonz.zdiscord.util.SkinUtil;
+import dev.demonz.zdiscord.util.SoundUtil;
 import dev.demonz.zdiscord.util.ZLogger;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -95,7 +96,7 @@ public class HalloweenModule {
                 () -> { }, window, new Phases(run), zone);
         engine.start();
         ZLogger.info(ZLogger.Category.MODULES, "Halloween event enabled ("
-                + window.start() + " to " + window.end() + ", " + zone + ").");
+                + window.formatStart() + " to " + window.formatEnd() + ", " + zone + ").");
     }
 
     public void reload() {
@@ -583,12 +584,13 @@ public class HalloweenModule {
         volume = (float) bounded(config.getDouble("halloween.cosmetics.volume", 0.4), 0.0, 1.0, 0.4);
         pitch = (float) bounded(config.getDouble("halloween.cosmetics.pitch", 0.8), 0.5, 2.0, 0.8);
         particleCount = Math.max(0, Math.min(100, config.getInt("halloween.cosmetics.particle-count", 12)));
-        try {
-            sound = Sound.valueOf(config.getString("halloween.cosmetics.sound", "AMBIENT_CAVE")
-                    .trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException failure) {
+        Sound resolvedSound = SoundUtil.resolve(
+                config.getString("halloween.cosmetics.sound", "AMBIENT_CAVE"), null);
+        if (resolvedSound == null) {
             sound = Sound.AMBIENT_CAVE;
             ZLogger.warn(ZLogger.Category.MODULES, "Invalid Halloween sound; using AMBIENT_CAVE.");
+        } else {
+            sound = resolvedSound;
         }
         try {
             particle = Particle.valueOf(config.getString("halloween.cosmetics.particle", "SOUL")

@@ -8,9 +8,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -18,7 +18,7 @@ import java.util.logging.Logger;
 
 public class ConfigManager {
 
-    public static final int CURRENT_VERSION = 16;
+    public static final int CURRENT_VERSION = 18;
 
     private static final List<String> LEGACY_AVATAR_DEFAULTS = List.of(
             "https://mc-heads.net/avatar/%uuid%/128",
@@ -41,8 +41,6 @@ public class ConfigManager {
         this.configFile = new File(dataFolder, "config.yml");
         saveDefaultConfig();
         reload();
-        migrateIfNeeded();
-        sanitizePlaceholders();
     }
 
     private void saveDefaultConfig() {
@@ -61,9 +59,9 @@ public class ConfigManager {
         }
     }
 
-    private void migrateIfNeeded() {
+    public boolean migrateIfNeeded() {
         int current = config.getInt("config-version", 0);
-        if (current >= CURRENT_VERSION) return;
+        if (current >= CURRENT_VERSION) return false;
 
         logger.info("Configuration is at v" + current
                 + "; current schema is v" + CURRENT_VERSION + ". Merging in any new keys.");
@@ -71,7 +69,7 @@ public class ConfigManager {
         try (InputStream defStream = defaultResource == null ? null : defaultResource.get()) {
             if (defStream == null) {
                 logger.warning("Default config.yml not found in JAR; skipping migration.");
-                return;
+                return false;
             }
 
             FileConfiguration defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(defStream, StandardCharsets.UTF_8));
@@ -93,6 +91,7 @@ public class ConfigManager {
             config.set("config-version", CURRENT_VERSION);
             config.save(configFile);
             logger.info("Configuration migration complete. New defaults have been added; existing values preserved.");
+            return true;
         } catch (IOException e) {
             logger.severe("Failed to write migrated config: " + e.getMessage());
             try {
@@ -108,6 +107,7 @@ public class ConfigManager {
         } finally {
             config.options().copyDefaults(true);
         }
+        return false;
     }
 
     public void reload() {
@@ -122,10 +122,21 @@ public class ConfigManager {
         } catch (Exception e) {
             logger.warning("Failed to load default config: " + e.getMessage());
         }
+
+        migrateIfNeeded();
+        sanitizePlaceholders();
     }
 
     public FileConfiguration getConfig() {
         return config;
+    }
+
+    public int getVersion() {
+        return config.getInt("config-version", 0);
+    }
+
+    public boolean isUpToDate() {
+        return getVersion() >= CURRENT_VERSION;
     }
 
     public String getString(String path) {

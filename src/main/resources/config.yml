@@ -1,4 +1,4 @@
-config-version: 16
+config-version: 18
 
 # /crafty sends the supplied question to CraftyAI and replies privately.
 # Requires the CraftyAI Gateway version providing /v1/developer/chat.
@@ -35,6 +35,10 @@ bot:
     # PLAYING / WATCHING / LISTENING / COMPETING
     type: "WATCHING"
     text: "%online% players online"
+    # Optional rotating status lines. When non-empty these replace text on an
+    # interval. %online% and %max% are expanded for each entry.
+    rotation: []
+    rotation-interval-seconds: 30
   # Right-click your server in Discord > Copy ID (Developer Mode).
   guild-id: "YOUR_GUILD_ID_HERE"
 
@@ -50,6 +54,8 @@ channels:
   ticket-category: ""
   # /confess posts anonymously here. Disabled if left blank.
   confessions: ""
+  # Admin-only channel. Used for festival wishes when festivals.admin-channel is blank.
+  admin: ""
 
 chat:
   enabled: true
@@ -376,6 +382,110 @@ halloween:
   rewards:
     winner: []
     participant: []
+
+# Seasonal winter event. The window is expressed as MM-DD; a window whose end
+# sorts before its start wraps into the following year. Both dates are
+# inclusive. Default: 12-15 to 01-05, active through the winter holidays.
+# Players earn snowflakes from eligible kills, mirroring the Halloween hunt.
+winter:
+  enabled: true
+  window-start: "12-15"
+  window-end: "01-05"
+  timezone: "server"
+  channel: ""
+  color: "#3498DB"
+  greet-players: true
+  announce-open: true
+  announce-finale: true
+  broadcasts:
+    enabled: true
+  trophy-title: "Winter Champion"
+  top-n: 5
+  hunting:
+    worlds: []
+    excluded-game-modes:
+      - CREATIVE
+      - SPECTATOR
+    mob-types: []
+    count-spawner-mobs: false
+  cosmetics:
+    enabled: false
+    join-title: true
+    milestone-effects: true
+    sound: "BLOCK_SNOW_PLACE"
+    volume: 0.4
+    pitch: 1.0
+    particle: "SNOWFLAKE"
+    particle-count: 12
+  countdown:
+    enabled: true
+    days: 7
+  live-panel:
+    enabled: true
+    update-interval: 60
+  milestones:
+    - 25
+    - 50
+    - 100
+    - 250
+    - 500
+  boss-multiplier: 5
+  rewards:
+    winner: []
+    participant: []
+
+role-sync:
+  enabled: true
+  # Optional LuckPerms group granted to linked players and removed on unlink.
+  linked-group: ""
+  remove-on-unlink: true
+  sync-on-join: true
+  sync-on-role-change: true
+  # 0 disables interval sync. Linking, joins and Discord role changes sync immediately.
+  sync-interval-seconds: 300
+  # Discord role <-> LuckPerms group. direction: discord-to-minecraft (default),
+  # minecraft-to-discord, or both. Requires LuckPerms for Minecraft group changes.
+  mappings: []
+  # Example:
+  # mappings:
+  #   - discord-role-id: "123456789012345678"
+  #     luckperms-group: "vip"
+  #     direction: "discord-to-minecraft"
+
+festivals:
+  enabled: true
+  timezone: "server"
+  # Countdown activates this many days before each festival and stops after it.
+  countdown-days: 30
+  # Admin-only Discord channel for event-day wishes. Blank falls back to staff-chat.channel.
+  admin-channel: ""
+  # In-game players with this permission receive event-day wishes.
+  admin-permission: "zdiscord.admin"
+  events:
+    - id: "christmas"
+      name: "Christmas"
+      date: "12-25"
+      wish: "Merry Christmas! Wishing you a wonderful holiday season."
+    - id: "new-year"
+      name: "New Year"
+      date: "01-01"
+      wish: "Happy New Year! Wishing you a great year ahead."
+    - id: "halloween"
+      name: "Halloween"
+      date: "10-31"
+      wish: "Happy Halloween! Stay safe out there."
+    - id: "valentines"
+      name: "Valentine's Day"
+      date: "02-14"
+      wish: "Happy Valentine's Day!"
+    - id: "st-patricks"
+      name: "St. Patrick's Day"
+      date: "03-17"
+      wish: "Happy St. Patrick's Day!"
+    - id: "april-fools"
+      name: "April Fools' Day"
+      date: "04-01"
+      wish: "Happy April Fools' Day!"
 
 api:
   # Enables the Bukkit API other plugins can hook into.

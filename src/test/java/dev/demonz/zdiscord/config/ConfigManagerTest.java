@@ -127,6 +127,93 @@ class ConfigManagerTest {
     }
 
     @Test
+    void winterDefaultsKeepCosmeticsOptInAndCoverDecember15(@TempDir Path tmp) {
+        ConfigManager mgr = newManager(tmp.toFile());
+
+        assertTrue(mgr.getBoolean("winter.enabled", false));
+        assertFalse(mgr.getBoolean("winter.cosmetics.enabled", true));
+        assertFalse(mgr.getBoolean("winter.hunting.count-spawner-mobs", true));
+        assertEquals("12-15", mgr.getString("winter.window-start"));
+        assertEquals("01-05", mgr.getString("winter.window-end"));
+        assertEquals("server", mgr.getString("winter.timezone"));
+        assertEquals("#3498DB", mgr.getString("winter.color"));
+        assertEquals(java.util.List.of("CREATIVE", "SPECTATOR"),
+                mgr.getStringList("winter.hunting.excluded-game-modes"));
+        var window = dev.demonz.zdiscord.util.HalloweenWindow.parse(
+                mgr.getString("winter.window-start"), mgr.getString("winter.window-end"));
+        assertTrue(window.isActive(java.time.LocalDate.of(2026, 12, 15)));
+        assertEquals(java.time.LocalDate.of(2027, 1, 5),
+                window.endIn(window.windowStartOn(java.time.LocalDate.of(2026, 12, 15)).getYear()));
+    }
+
+    @Test
+    void roleSyncAndFestivalDefaultsLoaded(@TempDir Path tmp) {
+        ConfigManager mgr = newManager(tmp.toFile());
+
+        assertTrue(mgr.getBoolean("role-sync.enabled", false));
+        assertTrue(mgr.getBoolean("role-sync.remove-on-unlink", false));
+        assertTrue(mgr.getBoolean("role-sync.sync-on-join", false));
+        assertTrue(mgr.getBoolean("role-sync.sync-on-role-change", false));
+        assertEquals(300, mgr.getInt("role-sync.sync-interval-seconds", 0));
+        assertTrue(mgr.getConfig().getMapList("role-sync.mappings").isEmpty());
+
+        assertTrue(mgr.getBoolean("festivals.enabled", false));
+        assertEquals(30, mgr.getInt("festivals.countdown-days", 0));
+        assertEquals("zdiscord.admin", mgr.getString("festivals.admin-permission"));
+        assertEquals("server", mgr.getString("festivals.timezone"));
+        var events = mgr.getConfig().getMapList("festivals.events");
+        assertTrue(events.size() >= 6, "Default festivals should include the built-in calendar");
+        var ids = events.stream().map(event -> String.valueOf(event.get("id"))).toList();
+        assertTrue(ids.contains("christmas"));
+        assertTrue(ids.contains("new-year"));
+        assertTrue(ids.contains("halloween"));
+        assertTrue(ids.contains("valentines"));
+        assertTrue(ids.contains("st-patricks"));
+        assertTrue(ids.contains("april-fools"));
+        assertEquals(ConfigManager.CURRENT_VERSION, mgr.getInt("config-version", 0));
+        assertEquals(18, ConfigManager.CURRENT_VERSION);
+    }
+
+    @Test
+    void v17MigrationAddsRoleSyncAndFestivalsPreservingValues(@TempDir Path tmp) throws IOException {
+        Files.writeString(tmp.resolve("config.yml"), """
+                config-version: 17
+                bot:
+                  token: keep-this-token
+                festivals:
+                  countdown-days: 7
+                """);
+        ConfigManager mgr = newManager(tmp.toFile());
+
+        assertEquals("keep-this-token", mgr.getString("bot.token"));
+        assertEquals(7, mgr.getInt("festivals.countdown-days", 30));
+        assertTrue(mgr.getBoolean("festivals.enabled", false));
+        assertTrue(mgr.getBoolean("role-sync.enabled", false));
+        assertEquals(ConfigManager.CURRENT_VERSION, mgr.getInt("config-version", 0));
+    }
+
+    @Test
+    void winterMigrationPreservesExistingControls(@TempDir Path tmp) throws IOException {
+        Files.writeString(tmp.resolve("config.yml"), """
+                config-version: 16
+                winter:
+                  enabled: false
+                  window-start: '12-01'
+                  color: '#1F618D'
+                  countdown:
+                    days: 0
+                """);
+        ConfigManager mgr = newManager(tmp.toFile());
+
+        assertFalse(mgr.getBoolean("winter.enabled", true));
+        assertEquals("12-01", mgr.getString("winter.window-start"));
+        assertEquals("#1F618D", mgr.getString("winter.color"));
+        assertEquals(0, mgr.getInt("winter.countdown.days", 7));
+        assertFalse(mgr.getBoolean("winter.cosmetics.enabled", true));
+        assertEquals(ConfigManager.CURRENT_VERSION, mgr.getInt("config-version", 0));
+    }
+
+    @Test
     void halloweenMigrationPreservesExistingControls(@TempDir Path tmp) throws IOException {
         Files.writeString(tmp.resolve("config.yml"), """
                 config-version: 15

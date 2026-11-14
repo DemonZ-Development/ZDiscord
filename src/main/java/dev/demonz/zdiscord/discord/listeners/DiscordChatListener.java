@@ -1,6 +1,7 @@
 package dev.demonz.zdiscord.discord.listeners;
 
 import dev.demonz.zdiscord.ZDiscord;
+import dev.demonz.zdiscord.api.events.ZDiscordChatEvent;
 import dev.demonz.zdiscord.util.DiscordAttachmentRenderer;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Member;
@@ -58,6 +59,12 @@ public class DiscordChatListener extends ListenerAdapter {
         Member member = event.getMember();
         String name = member != null ? member.getEffectiveName() : event.getAuthor().getName();
         String message = event.getMessage().getContentDisplay();
+        ZDiscordChatEvent chatEvent = new ZDiscordChatEvent(
+                ZDiscordChatEvent.Direction.DISCORD_TO_MINECRAFT, null,
+                event.getAuthor().getId(), message);
+        Bukkit.getPluginManager().callEvent(chatEvent);
+        if (chatEvent.isCancelled()) return;
+        message = chatEvent.getMessage() == null ? "" : chatEvent.getMessage();
 
         String format = plugin.getConfigManager().getString("chat.minecraft-format",
                 "&9[Discord] &b%name% &8> &f%message%");

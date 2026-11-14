@@ -76,7 +76,10 @@ public class SlashCommandManager extends ListenerAdapter {
                                 "What do you want to confess?", true),
                 Commands.slash("unfollow", "Stop following a Minecraft player")
                         .addOption(OptionType.STRING, "player", "Player name to unfollow", true),
-                Commands.slash("halloween", "Halloween event status and standings"))
+                Commands.slash("unlink", "Unlink your Discord account from Minecraft"),
+                Commands.slash("halloween", "Halloween event status and standings"),
+                Commands.slash("winter", "Winter event status and standings"),
+                Commands.slash("festivals", "Upcoming festival countdowns"))
                 .queue(
                         success -> ZLogger.info(ZLogger.Category.COMMANDS,
                                 "Registered " + success.size() + " slash commands."),
@@ -102,8 +105,46 @@ public class SlashCommandManager extends ListenerAdapter {
             case "following" -> handleFollowing(event);
             case "confess" -> handleConfess(event);
             case "unfollow" -> handleUnfollow(event);
+            case "unlink" -> handleUnlink(event);
             case "halloween" -> handleHalloween(event);
+            case "winter" -> handleWinter(event);
+            case "festivals" -> handleFestivals(event);
         }
+    }
+
+    private void handleFestivals(SlashCommandInteractionEvent event) {
+        var festivals = plugin.getFestivalModule();
+        if (festivals == null) {
+            event.reply("Festivals are disabled in config.yml.").setEphemeral(true).queue();
+            return;
+        }
+        event.deferReply().queue(hook -> plugin.getPlatformAdapter().runSync(() -> {
+            var current = plugin.getFestivalModule();
+            if (current == null) {
+                hook.sendMessage("Festivals are disabled in config.yml.").queue();
+                return;
+            }
+            StringBuilder description = new StringBuilder();
+            for (var status : current.statuses()) {
+                if (description.length() > 0) description.append("\n");
+                description.append("**").append(status.festival().name()).append("**")
+                        .append(" - ").append(status.date()).append(" - ");
+                switch (status.state()) {
+                    case FESTIVAL_DAY -> description.append("today");
+                    case COUNTDOWN -> description.append("in ").append(status.daysUntil())
+                            .append(status.daysUntil() == 1 ? " day" : " days");
+                    case UPCOMING -> description.append("in ").append(status.daysUntil())
+                            .append(status.daysUntil() == 1 ? " day" : " days");
+                }
+            }
+            if (description.isEmpty()) description.append("No festivals configured.");
+            EmbedBuilder embed = new EmbedBuilder()
+                    .setTitle("Festivals")
+                    .setDescription(description.toString())
+                    .setColor(ColorUtil.parseHex("#3498DB"))
+                    .setTimestamp(Instant.now());
+            hook.sendMessageEmbeds(embed.build()).queue();
+        }));
     }
 
     private void handleHalloween(SlashCommandInteractionEvent event) {
@@ -119,6 +160,37 @@ public class SlashCommandManager extends ListenerAdapter {
             } else {
                 hook.sendMessageEmbeds(current.buildStandingsEmbed().build()).queue();
             }
+        }));
+    }
+
+    private void handleWinter(SlashCommandInteractionEvent event) {
+        var winter = plugin.getWinterModule();
+        if (winter == null) {
+            event.reply("The winter event is disabled in config.yml.").setEphemeral(true).queue();
+            return;
+        }
+        event.deferReply().queue(hook -> plugin.getPlatformAdapter().runSync(() -> {
+            var current = plugin.getWinterModule();
+            if (current == null) {
+                hook.sendMessage("The winter event is disabled in config.yml.").queue();
+            } else {
+                hook.sendMessageEmbeds(current.buildStandingsEmbed().build()).queue();
+            }
+        }));
+    }
+
+    private void handleUnlink(SlashCommandInteractionEvent event) {
+        var link = plugin.getLinkModule();
+        if (link == null) {
+            event.reply("Account linking is disabled in config.yml.").setEphemeral(true).queue();
+            return;
+        }
+        String discordId = event.getUser().getId();
+        event.deferReply(true).queue(hook -> plugin.getPlatformAdapter().runAsync(() -> {
+            boolean unlinked = link.unlinkDiscord(discordId);
+            hook.sendMessage(unlinked
+                    ? "Your Discord account has been unlinked."
+                    : "Your Discord account is not linked.").queue();
         }));
     }
 

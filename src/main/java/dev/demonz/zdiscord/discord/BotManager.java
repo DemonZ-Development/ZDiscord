@@ -1,8 +1,11 @@
 package dev.demonz.zdiscord.discord;
 
 import dev.demonz.zdiscord.ZDiscord;
+import dev.demonz.zdiscord.api.events.ZDiscordReadyEvent;
 import dev.demonz.zdiscord.discord.listeners.DiscordChatListener;
+import dev.demonz.zdiscord.platform.PlatformAdapter;
 import dev.demonz.zdiscord.discord.listeners.DiscordReactionListener;
+import dev.demonz.zdiscord.discord.listeners.DiscordRoleSyncListener;
 import dev.demonz.zdiscord.discord.listeners.ReconnectListener;
 import dev.demonz.zdiscord.discord.listeners.TicketButtonListener;
 import net.dv8tion.jda.api.JDA;
@@ -20,6 +23,8 @@ import java.net.InetSocketAddress;
 import java.net.Proxy;
 import com.neovisionaries.ws.client.WebSocketFactory;
 import okhttp3.OkHttpClient;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -32,6 +37,8 @@ public class BotManager {
     private volatile JDA jda;
     private ExecutorService restWorkers;
     private ExecutorService callbackWorkers;
+    private PlatformAdapter.TaskHandle activityRotationTask;
+    private int activityRotationIndex;
     private boolean closed;
 
     public BotManager(ZDiscord plugin) {
@@ -96,6 +103,7 @@ public class BotManager {
                     .addEventListeners(
                             new DiscordChatListener(plugin),
                             new DiscordReactionListener(plugin),
+                            new DiscordRoleSyncListener(plugin),
                             new ReconnectListener(plugin),
                             new TicketButtonListener(plugin),
                             plugin.getSlashCommandManager(),
@@ -103,15 +111,20 @@ public class BotManager {
                             new ListenerAdapter() {
                                 @Override
                                 public void onReady(ReadyEvent event) {
+                                    startActivityRotation();
                                     updateActivity();
                                     plugin.getLogger().info("Connected to Discord as "
                                             + event.getJDA().getSelfUser().getName() + ".");
+                                    plugin.getServer().getPluginManager().callEvent(new ZDiscordReadyEvent(
+                                            event.getJDA().getSelfUser().getName(),
+                                            event.getJDA().getGuilds().size()));
+                                    plugin.onBotReady();
                                 }
                             })
                     .build();
 
             plugin.getLogger().info("Connecting to Discord...");
-            long deadline = System.currentTimeMillis() + 15_000L;
+            long deadline = System.currentTimeMillis() + 20_000L;
             while (jda.getStatus() != JDA.Status.CONNECTED
                     && System.currentTimeMillis() < deadline) {
                 JDA.Status status = jda.getStatus();
@@ -123,10 +136,19 @@ public class BotManager {
                 Thread.sleep(100L);
             }
             if (jda.getStatus() != JDA.Status.CONNECTED) {
-                plugin.getLogger().severe("Discord connection did not come up within 15s "
-                        + "(status: " + jda.getStatus() + "). Discord features are disabled "
-                        + "- check bot.token / guild-id and your network.");
-                disconnect();
+                JDA.Status status = jda.getStatus();
+                if (status == JDA.Status.FAILED_TO_LOGIN
+                        || status == JDA.Status.SHUTDOWN
+                        || status == JDA.Status.DISCONNECTED) {
+                    plugin.getLogger().severe("Discord connection did not come up within 20s "
+                            + "(status: " + status + "). Discord features are disabled "
+                            + "- check bot.token / guild-id and your network.");
+                    disconnect();
+                } else {
+                    plugin.getLogger().warning("Discord connection is still being established "
+                            + "in the background (status: " + status + "). Discord features will "
+                            + "enable when it completes.");
+                }
                 return false;
             }
             if (getGuild() == null) {
@@ -147,11 +169,22 @@ public class BotManager {
         }
     }
 
+    public boolean isConnecting() {
+        JDA current = jda;
+        if (current == null) return false;
+        JDA.Status status = current.getStatus();
+        return status != JDA.Status.CONNECTED
+                && status != JDA.Status.FAILED_TO_LOGIN
+                && status != JDA.Status.SHUTDOWN
+                && status != JDA.Status.DISCONNECTED;
+    }
+
     public void updateActivity() {
         if (jda == null) return;
 
         String type = plugin.getConfigManager().getString("bot.activity.type", "WATCHING").toUpperCase(Locale.ROOT);
-        String text = plugin.getConfigManager().getString("bot.activity.text", "%online% players online")
+        String template = currentActivityTemplate();
+        String text = template
                 .replace("%online%", String.valueOf(plugin.getServer().getOnlinePlayers().size()))
                 .replace("%max%", String.valueOf(plugin.getServer().getMaxPlayers()));
 
@@ -164,8 +197,51 @@ public class BotManager {
         jda.getPresence().setActivity(activity);
     }
 
+    private synchronized String currentActivityTemplate() {
+        String fallback = plugin.getConfigManager().getString("bot.activity.text", "%online% players online");
+        List<String> rotation = activityRotation();
+        if (rotation.isEmpty()) return fallback;
+        return rotation.get(Math.floorMod(activityRotationIndex, rotation.size()));
+    }
+
+    private List<String> activityRotation() {
+        List<String> configured = plugin.getConfigManager().getStringList("bot.activity.rotation");
+        if (configured == null || configured.isEmpty()) return List.of();
+        List<String> entries = new ArrayList<>();
+        for (String entry : configured) {
+            if (entry != null && !entry.isBlank()) entries.add(entry);
+        }
+        return entries;
+    }
+
+    public synchronized void startActivityRotation() {
+        if (activityRotationTask != null) {
+            activityRotationTask.cancel();
+            activityRotationTask = null;
+        }
+        List<String> rotation = activityRotation();
+        if (jda == null || rotation.isEmpty()) return;
+        if (activityRotationIndex >= rotation.size()) activityRotationIndex = 0;
+        long seconds = Math.max(5L, plugin.getConfigManager()
+                .getInt("bot.activity.rotation-interval-seconds", 30));
+        activityRotationTask = plugin.getPlatformAdapter().scheduleAsyncTimer(() -> {
+            if (jda == null) return;
+            synchronized (this) {
+                List<String> current = activityRotation();
+                if (!current.isEmpty()) {
+                    activityRotationIndex = (activityRotationIndex + 1) % current.size();
+                }
+            }
+            updateActivity();
+        }, seconds * 20L, seconds * 20L);
+    }
+
     public synchronized void shutdown() {
         closed = true;
+        if (activityRotationTask != null) {
+            activityRotationTask.cancel();
+            activityRotationTask = null;
+        }
         disconnect();
     }
 

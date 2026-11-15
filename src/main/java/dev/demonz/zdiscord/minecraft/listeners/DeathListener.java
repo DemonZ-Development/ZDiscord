@@ -49,6 +49,7 @@ public class DeathListener implements Listener {
         String colorHex = plugin.getConfigManager().getString("events.death.color", "#95A5A6");
 
         EmbedBuilder embed = new EmbedBuilder()
+                .setTitle("Player Died")
                 .setDescription(message)
                 .setColor(ColorUtil.parseHex(colorHex))
                 .setTimestamp(Instant.now());

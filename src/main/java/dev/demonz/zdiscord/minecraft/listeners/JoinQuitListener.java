@@ -37,6 +37,8 @@ public class JoinQuitListener implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         plugin.greetHalloween(player);
+        plugin.greetWinter(player);
+        plugin.greetFestival(player);
         UUID uuid = player.getUniqueId();
         long now = System.currentTimeMillis();
 

@@ -1,7 +1,9 @@
 package dev.demonz.zdiscord.modules;
 
 import dev.demonz.zdiscord.ZDiscord;
+import dev.demonz.zdiscord.api.events.ZDiscordTicketEvent;
 import dev.demonz.zdiscord.util.ColorUtil;
+import org.bukkit.Bukkit;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
@@ -379,6 +381,9 @@ public class TicketModule extends net.dv8tion.jda.api.hooks.ListenerAdapter {
             TextChannel channel = builder.complete();
             counts.opened(channel.getId(), owners);
             state.restore(channel.getId(), TicketState.createdAt(channel.getId()), null);
+            Bukkit.getPluginManager().callEvent(new ZDiscordTicketEvent(
+                    ZDiscordTicketEvent.Action.OPEN, channel.getId(), discordId,
+                    resolveTicketPlayer(ownerKey, discordId), subject));
             try { sendTicketWelcome(channel, username, subject, cat, currentTicket); }
             catch (Exception welcomeError) { plugin.debug("Ticket welcome failed: " + welcomeError.getMessage()); }
             return channel;
@@ -500,8 +505,23 @@ public class TicketModule extends net.dv8tion.jda.api.hooks.ListenerAdapter {
         if (deleted) {
             counts.closed(channelId);
             state.remove(channelId);
+            Bukkit.getPluginManager().callEvent(new ZDiscordTicketEvent(
+                    ZDiscordTicketEvent.Action.CLOSE, channelId, null, null, null));
         }
         else counts.closeFailed(channelId);
+    }
+
+    private UUID resolveTicketPlayer(String ownerKey, String discordId) {
+        if (ownerKey != null && isUuid(ownerKey)) {
+            try {
+                return UUID.fromString(ownerKey);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        if (discordId != null && plugin.getLinkModule() != null) {
+            return plugin.getLinkModule().getPlayerUUID(discordId);
+        }
+        return null;
     }
 
     private static boolean isUuid(String value) {

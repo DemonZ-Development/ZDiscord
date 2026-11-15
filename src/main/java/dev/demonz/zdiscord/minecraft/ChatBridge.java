@@ -1,10 +1,12 @@
 package dev.demonz.zdiscord.minecraft;
 
 import dev.demonz.zdiscord.ZDiscord;
+import dev.demonz.zdiscord.api.events.ZDiscordChatEvent;
 import dev.demonz.zdiscord.util.ColorUtil;
 import dev.demonz.zdiscord.util.SkinUtil;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 public final class ChatBridge {
@@ -28,6 +30,13 @@ public final class ChatBridge {
         }
 
         String message = preventDiscordMentions(ColorUtil.stripColor(rawMessage));
+        if (message.trim().isEmpty()) return;
+        ZDiscordChatEvent chatEvent = new ZDiscordChatEvent(
+                ZDiscordChatEvent.Direction.MINECRAFT_TO_DISCORD, player, null, message);
+        Bukkit.getPluginManager().callEvent(chatEvent);
+        if (chatEvent.isCancelled()) return;
+        message = preventDiscordMentions(ColorUtil.stripColor(
+                chatEvent.getMessage() == null ? "" : chatEvent.getMessage()));
         if (message.trim().isEmpty()) return;
 
         TextChannel chatChannel = plugin.getBotManager().getTextChannel("channels.chat");

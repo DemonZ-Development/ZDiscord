@@ -1,6 +1,7 @@
 package dev.demonz.zdiscord.modules;
 
 import dev.demonz.zdiscord.ZDiscord;
+import dev.demonz.zdiscord.api.events.ZDiscordAccountUnlinkEvent;
 import dev.demonz.zdiscord.api.events.ZDiscordPlayerLinkEvent;
 import dev.demonz.zdiscord.util.PlaceholderUtil;
 import org.bukkit.Bukkit;
@@ -129,7 +130,17 @@ public class LinkModule {
         if (discordId != null) {
             Bukkit.getPluginManager().callEvent(
                     new ZDiscordPlayerLinkEvent(playerUUID, discordId, false));
+            Bukkit.getPluginManager().callEvent(
+                    new ZDiscordAccountUnlinkEvent(playerUUID, discordId));
         }
+    }
+
+    public boolean unlinkDiscord(String discordId) {
+        if (discordId == null || discordId.isBlank()) return false;
+        UUID playerUUID = links.player(discordId);
+        if (playerUUID == null) return false;
+        unlink(playerUUID);
+        return true;
     }
 
     public void shutdown() {

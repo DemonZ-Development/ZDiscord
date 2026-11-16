@@ -47,7 +47,11 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
             case "link" -> handleLink(sender);
             case "embed" -> handleEmbed(sender, args);
             case "ticket" -> handleTicket(sender, args);
+            case "unlink" -> handleUnlink(sender, args);
             case "halloween" -> handleHalloween(sender, args);
+            case "winter" -> handleWinter(sender, args);
+            case "roles" -> handleRoles(sender, args);
+            case "festivals" -> handleFestivals(sender, args);
             case "panel" -> handlePanel(sender);
             case "lockdown" -> handleLockdown(sender);
             case "update" -> handleUpdate(sender, args);
@@ -68,6 +72,7 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
         }
         if (sender.hasPermission("zdiscord.link")) {
             sender.sendMessage("  /zdiscord link");
+            sender.sendMessage("  /zdiscord unlink [player]");
         }
         if (sender.hasPermission("zdiscord.embed")) {
             sender.sendMessage("  /zdiscord embed <title> <description>");
@@ -77,6 +82,15 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
         }
         if (sender.hasPermission("zdiscord.halloween")) {
             sender.sendMessage("  /zdiscord halloween [status|top]");
+        }
+        if (sender.hasPermission("zdiscord.winter")) {
+            sender.sendMessage("  /zdiscord winter [status|top]");
+        }
+        if (sender.hasPermission("zdiscord.festivals")) {
+            sender.sendMessage("  /zdiscord festivals [status|<festival>]");
+        }
+        if (sender.hasPermission("zdiscord.roles")) {
+            sender.sendMessage("  /zdiscord roles [status|list|sync [player]]");
         }
         if (sender.hasPermission("zdiscord.admin")) {
             sender.sendMessage("  /zdiscord panel");
@@ -119,6 +133,24 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
             }
         }
         sender.sendMessage("  Platform: " + plugin.getPlatformAdapter().getPlatformName());
+        var server = plugin.getServerPlatform();
+        if (server != null) {
+            sender.sendMessage("  Server: " + server.software() + " " + server.minecraftVersion()
+                    + " | Java " + server.javaMajor()
+                    + " | Loaders: " + server.loaderSummary()
+                    + (server.hybrid() ? " (hybrid)" : ""));
+            if (!server.loadedMods().isEmpty()) {
+                sender.sendMessage("  Loaded mods: " + server.loadedMods().size());
+            }
+            var festivals = plugin.getFestivalModule();
+            if (festivals != null) {
+                var next = festivals.nextStatus();
+                if (next != null) {
+                    sender.sendMessage("  Next festival: " + next.festival().name()
+                            + " on " + next.date() + " (" + next.daysUntil() + "d)");
+                }
+            }
+        }
         sender.sendMessage("  Version: v" + plugin.getDescription().getVersion());
         sender.sendMessage("");
     }
@@ -180,6 +212,93 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
                 String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
     }
 
+    private void handleUnlink(CommandSender sender, String[] args) {
+        if (args.length > 2) {
+            sender.sendMessage("Usage: /zdiscord unlink [player]");
+            return;
+        }
+        var links = plugin.getLinkModule();
+        if (links == null) {
+            sender.sendMessage("Account linking is disabled in config.yml.");
+            return;
+        }
+        if (args.length == 2) {
+            if (!sender.hasPermission("zdiscord.admin")) {
+                sender.sendMessage(plugin.getMessageManager().get("no-permission"));
+                return;
+            }
+            var target = plugin.getServer().getOfflinePlayer(args[1]);
+            if (!links.isLinked(target.getUniqueId())) {
+                sender.sendMessage(args[1] + " is not linked to a Discord account.");
+                return;
+            }
+            links.unlink(target.getUniqueId());
+            sender.sendMessage("Unlinked " + args[1] + " from Discord.");
+            return;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(plugin.getMessageManager().get("player-only"));
+            return;
+        }
+        if (!sender.hasPermission("zdiscord.link")) {
+            sender.sendMessage(plugin.getMessageManager().get("no-permission"));
+            return;
+        }
+        if (!links.isLinked(player.getUniqueId())) {
+            sender.sendMessage("Your account is not linked to Discord.");
+            return;
+        }
+        links.unlink(player.getUniqueId());
+        sender.sendMessage("Your account has been unlinked from Discord.");
+    }
+
+    private void handleWinter(CommandSender sender, String[] args) {
+        var messages = plugin.getMessageManager();
+        if (!sender.hasPermission("zdiscord.winter")) {
+            sender.sendMessage(messages.get("no-permission"));
+            return;
+        }
+        String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "status";
+        if (args.length > 2 || !(action.equals("status") || action.equals("top"))) {
+            sender.sendMessage(messages.get("winter-usage"));
+            return;
+        }
+
+        var winter = plugin.getWinterModule();
+        if (winter == null) {
+            sender.sendMessage(messages.get("winter-disabled"));
+            return;
+        }
+
+        if (action.equals("top")) {
+            int limit = Math.max(1, Math.min(25, plugin.getConfigManager().getInt("winter.top-n", 5)));
+            var standings = winter.standings(limit);
+            sender.sendMessage(messages.get("winter-top-header"));
+            if (standings.isEmpty()) {
+                sender.sendMessage(messages.get("winter-empty"));
+                return;
+            }
+            for (int index = 0; index < standings.size(); index++) {
+                var row = standings.get(index);
+                sender.sendMessage(messages.get("winter-top-entry",
+                        "%rank%", Integer.toString(index + 1),
+                        "%player%", winter.displayName(row.getKey()),
+                        "%points%", Long.toString(row.getValue())));
+            }
+            return;
+        }
+
+        boolean active = winter.isActive();
+        var date = active ? winter.endDate() : winter.startDate();
+        sender.sendMessage(messages.get("winter-status",
+                "%state%", messages.get(active ? "winter-state-active" : "winter-state-upcoming"),
+                "%date%", date == null ? "unknown" : date.toString()));
+        if (sender instanceof Player player) {
+            sender.sendMessage(messages.get("winter-score", "%points%",
+                    Long.toString(winter.score(player.getUniqueId()))));
+        }
+    }
+
     private void handleHalloween(CommandSender sender, String[] args) {
         var messages = plugin.getMessageManager();
         if (!sender.hasPermission("zdiscord.halloween")) {
@@ -225,6 +344,130 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(messages.get("halloween-score", "%points%",
                     Long.toString(halloween.score(player.getUniqueId()))));
         }
+    }
+
+    private void handleRoles(CommandSender sender, String[] args) {
+        var messages = plugin.getMessageManager();
+        if (!sender.hasPermission("zdiscord.roles")) {
+            sender.sendMessage(messages.get("no-permission"));
+            return;
+        }
+        String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "status";
+        var roles = plugin.getRoleSyncModule();
+        if (roles == null) {
+            sender.sendMessage(messages.get("role-sync-disabled"));
+            return;
+        }
+        switch (action) {
+            case "status" -> {
+                if (args.length > 2) {
+                    sender.sendMessage(messages.get("role-sync-usage"));
+                    return;
+                }
+                sender.sendMessage(messages.get("role-sync-status",
+                        "%mappings%", Integer.toString(roles.mappingCount()),
+                        "%luckperms%", roles.isLuckPermsAvailable() ? "installed" : "missing",
+                        "%interval%", Integer.toString(roles.syncIntervalSeconds())));
+                if (!roles.isLuckPermsAvailable()) {
+                    sender.sendMessage(messages.get("role-sync-luckperms-missing"));
+                }
+            }
+            case "list" -> {
+                if (args.length > 2) {
+                    sender.sendMessage(messages.get("role-sync-usage"));
+                    return;
+                }
+                if (roles.mappings().isEmpty()) {
+                    sender.sendMessage(messages.get("role-sync-empty"));
+                    return;
+                }
+                for (var mapping : roles.mappings()) {
+                    sender.sendMessage(messages.get("role-sync-entry",
+                            "%role%", mapping.discordRoleId(),
+                            "%group%", mapping.luckyPermsGroup(),
+                            "%direction%", mapping.direction().name().toLowerCase(Locale.ROOT)));
+                }
+            }
+            case "sync" -> {
+                if (args.length > 3) {
+                    sender.sendMessage(messages.get("role-sync-usage"));
+                    return;
+                }
+                if (args.length == 3) {
+                    var links = plugin.getLinkModule();
+                    var target = plugin.getServer().getOfflinePlayer(args[2]);
+                    if (links == null || !links.isLinked(target.getUniqueId())) {
+                        sender.sendMessage(messages.get("role-sync-no-linked", "%player%", args[2]));
+                        return;
+                    }
+                    boolean queued = roles.requestSync(target.getUniqueId());
+                    sender.sendMessage(queued
+                            ? messages.get("role-sync-synced", "%player%", args[2])
+                            : messages.get("role-sync-no-linked", "%player%", args[2]));
+                    return;
+                }
+                int count = roles.syncOnline();
+                sender.sendMessage(messages.get("role-sync-syncing-online",
+                        "%count%", Integer.toString(count)));
+            }
+            default -> sender.sendMessage(messages.get("role-sync-usage"));
+        }
+    }
+
+    private void handleFestivals(CommandSender sender, String[] args) {
+        var messages = plugin.getMessageManager();
+        if (!sender.hasPermission("zdiscord.festivals")) {
+            sender.sendMessage(messages.get("no-permission"));
+            return;
+        }
+        var festivals = plugin.getFestivalModule();
+        if (festivals == null) {
+            sender.sendMessage(messages.get("festival-disabled"));
+            return;
+        }
+        if (args.length > 2) {
+            sender.sendMessage(messages.get("festival-usage"));
+            return;
+        }
+        if (args.length == 2 && !"status".equalsIgnoreCase(args[1])) {
+            var single = festivals.statusFor(args[1]);
+            if (single == null) {
+                sender.sendMessage(messages.get("festival-usage"));
+                return;
+            }
+            sender.sendMessage(festivalEntry(single));
+            return;
+        }
+        var statuses = festivals.statuses();
+        if (statuses.isEmpty()) {
+            sender.sendMessage(messages.get("festival-disabled"));
+            return;
+        }
+        var next = statuses.get(0);
+        sender.sendMessage(messages.get("festival-status",
+                "%festival%", next.festival().name(),
+                "%date%", next.date() == null ? "unknown" : next.date().toString(),
+                "%days%", Long.toString(next.daysUntil()),
+                "%unit%", next.daysUntil() == 1 ? "day" : "days"));
+        for (var status : statuses) {
+            sender.sendMessage(festivalEntry(status));
+        }
+    }
+
+    private String festivalEntry(dev.demonz.zdiscord.modules.FestivalModule.Status status) {
+        var messages = plugin.getMessageManager();
+        String unit = status.daysUntil() == 1 ? "day" : "days";
+        String state = switch (status.state()) {
+            case FESTIVAL_DAY -> messages.get("festival-state-today");
+            case COUNTDOWN -> messages.get("festival-state-countdown",
+                    "%days%", Long.toString(status.daysUntil()), "%unit%", unit);
+            case UPCOMING -> messages.get("festival-state-upcoming",
+                    "%days%", Long.toString(status.daysUntil()), "%unit%", unit);
+        };
+        return messages.get("festival-entry",
+                "%festival%", status.festival().name(),
+                "%date%", status.date() == null ? "unknown" : status.date().toString(),
+                "%state%", state);
     }
 
     private void handlePanel(CommandSender sender) {
@@ -315,7 +558,7 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
             try {
                 String latest = UpdateChecker.fetchLatestSync();
                 if (latest == null) {
-                    reply(sender, "Could not reach the Modrinth API right now.");
+                    reply(sender, "Could not reach the DemonZ or Modrinth API right now.");
                 } else if (UpdateChecker.isNewer(latest, plugin.getDescription().getVersion())) {
                     reply(sender, "\u00a7aLatest version: v" + latest
                             + " (you are running v" + plugin.getDescription().getVersion() + ")");
@@ -372,6 +615,21 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage("  Discord: \u00a7cnot connected");
         }
 
+        var server = plugin.getServerPlatform();
+        if (server != null) {
+            sender.sendMessage("  Server: " + server.software() + " " + server.minecraftVersion()
+                    + " | Java " + server.javaMajor()
+                    + " | Loaders: " + server.loaderSummary()
+                    + (server.hybrid() ? " \u00a7e(hybrid)" : ""));
+            if (!server.minecraftSupported()) {
+                sender.sendMessage("  \u00a7eMinecraft " + server.minecraftVersion()
+                        + " is outside the tested 26.1-26.4.1 range");
+            }
+            if (!server.javaSupported()) {
+                sender.sendMessage("  \u00a7eJava " + server.javaMajor()
+                        + " is below the required Java " + dev.demonz.zdiscord.util.ServerPlatform.MIN_JAVA_MAJOR);
+            }
+        }
         sender.sendMessage("  SkinsRestorer: "
                 + (SkinUtil.isAvailable() ? "\u00a7ahooked" : "\u00a77not installed"));
         if (SkinUtil.isGeyserPresent()) {
@@ -390,7 +648,10 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
                 + " tickets=" + onOff(plugin.getTicketModule() != null)
                 + " link=" + onOff(plugin.getLinkModule() != null)
                 + " anti-raid=" + onOff(plugin.getAntiRaidModule() != null)
-                + " halloween=" + onOff(plugin.getHalloweenModule() != null));
+                + " halloween=" + onOff(plugin.getHalloweenModule() != null)
+                + " winter=" + onOff(plugin.getWinterModule() != null)
+                + " role-sync=" + onOff(plugin.getRoleSyncModule() != null)
+                + " festivals=" + onOff(plugin.getFestivalModule() != null));
         sender.sendMessage("");
     }
 
@@ -427,6 +688,23 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
 
             out.println("Server: " + plugin.getServer().getName() + " " + plugin.getServer().getVersion());
             out.println("Platform: " + plugin.getPlatformAdapter().getPlatformName());
+            var server = plugin.getServerPlatform();
+            if (server != null) {
+                out.println("Server software: " + server.software());
+                out.println("Minecraft: " + server.minecraftVersion()
+                        + (server.minecraftSupported() ? " (supported)" : " (outside 26.1-26.4.1)"));
+                out.println("Bukkit: " + server.bukkitVersion());
+                out.println("Mod loaders: " + server.loaderSummary()
+                        + (server.hybrid() ? " (hybrid)" : ""));
+                if (!server.loaderVersions().isEmpty()) {
+                    out.println("Loader versions: " + server.loaderVersions());
+                }
+                if (!server.loadedMods().isEmpty()) {
+                    out.println("Loaded mods: " + String.join(", ", server.loadedMods()));
+                }
+                out.println("Java major: " + server.javaMajor()
+                        + (server.javaSupported() ? " (supported)" : " (unsupported)"));
+            }
             out.println("ZDiscord: v" + plugin.getDescription().getVersion());
             out.println("Java: " + System.getProperty("java.version"));
             out.println("OS: " + System.getProperty("os.name") + " " + System.getProperty("os.arch"));
@@ -457,6 +735,9 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
             out.println("  Staff chat:   " + (plugin.getStaffChatModule() != null ? "on" : "off"));
             out.println("  Voice status: " + (plugin.getVoiceStatusModule() != null ? "on" : "off"));
             out.println("  Halloween:    " + (plugin.getHalloweenModule() != null ? "on" : "off"));
+            out.println("  Winter:       " + (plugin.getWinterModule() != null ? "on" : "off"));
+            out.println("  Role sync:    " + (plugin.getRoleSyncModule() != null ? "on" : "off"));
+            out.println("  Festivals:    " + (plugin.getFestivalModule() != null ? "on" : "off"));
             out.println();
 
             out.println("Config");
@@ -483,6 +764,7 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
             }
             if (sender.hasPermission("zdiscord.link")) {
                 subs.add("link");
+                subs.add("unlink");
             }
             if (sender.hasPermission("zdiscord.embed")) {
                 subs.add("embed");
@@ -493,6 +775,15 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
             if (sender.hasPermission("zdiscord.halloween")) {
                 subs.add("halloween");
             }
+            if (sender.hasPermission("zdiscord.winter")) {
+                subs.add("winter");
+            }
+            if (sender.hasPermission("zdiscord.festivals")) {
+                subs.add("festivals");
+            }
+            if (sender.hasPermission("zdiscord.roles")) {
+                subs.add("roles");
+            }
             return subs.stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
         if (args.length == 2 && "update".equalsIgnoreCase(args[0]) && sender.hasPermission("zdiscord.admin")) {
@@ -502,6 +793,36 @@ public class ZDiscordCommand implements CommandExecutor, TabCompleter {
         if (args.length == 2 && "halloween".equalsIgnoreCase(args[0])
                 && sender.hasPermission("zdiscord.halloween")) {
             return List.of("status", "top").stream()
+                    .filter(s -> s.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 2 && "winter".equalsIgnoreCase(args[0])
+                && sender.hasPermission("zdiscord.winter")) {
+            return List.of("status", "top").stream()
+                    .filter(s -> s.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 2 && "roles".equalsIgnoreCase(args[0])
+                && sender.hasPermission("zdiscord.roles")) {
+            return List.of("status", "list", "sync").stream()
+                    .filter(s -> s.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 3 && "roles".equalsIgnoreCase(args[0])
+                && "sync".equalsIgnoreCase(args[1])
+                && sender.hasPermission("zdiscord.roles")) {
+            return plugin.getServer().getOnlinePlayers().stream()
+                    .map(org.bukkit.entity.Player::getName)
+                    .filter(s -> s.toLowerCase(Locale.ROOT).startsWith(args[2].toLowerCase(Locale.ROOT)))
+                    .toList();
+        }
+        if (args.length == 2 && "festivals".equalsIgnoreCase(args[0])
+                && sender.hasPermission("zdiscord.festivals")) {
+            List<String> options = new ArrayList<>();
+            options.add("status");
+            if (plugin.getFestivalModule() != null) {
+                for (var festival : plugin.getFestivalModule().festivals()) {
+                    options.add(festival.id());
+                }
+            }
+            return options.stream()
                     .filter(s -> s.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         }
         return Collections.emptyList();

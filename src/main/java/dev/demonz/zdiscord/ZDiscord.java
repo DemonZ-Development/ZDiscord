@@ -3,6 +3,7 @@ package dev.demonz.zdiscord;
 import dev.demonz.zdiscord.api.ZDiscordAPI;
 import dev.demonz.zdiscord.api.ZDiscordAPIImpl;
 import dev.demonz.zdiscord.api.ZDiscordProvider;
+import dev.demonz.zdiscord.api.events.ZDiscordReloadEvent;
 import dev.demonz.zdiscord.config.ConfigManager;
 import dev.demonz.zdiscord.config.MessageManager;
 import dev.demonz.zdiscord.discord.BotManager;
@@ -22,20 +23,24 @@ import dev.demonz.zdiscord.minecraft.listeners.JoinQuitListener;
 import dev.demonz.zdiscord.minecraft.listeners.LinkEnforcementListener;
 import dev.demonz.zdiscord.minecraft.listeners.PaperChatListener;
 import dev.demonz.zdiscord.minecraft.listeners.PaperStaffChatListener;
+import dev.demonz.zdiscord.minecraft.listeners.RoleSyncListener;
 import dev.demonz.zdiscord.modules.AntiRaidModule;
 import dev.demonz.zdiscord.modules.CommandLoggerModule;
 import dev.demonz.zdiscord.modules.ConfessionModule;
 import dev.demonz.zdiscord.modules.ConsoleModule;
 import dev.demonz.zdiscord.modules.EmbedBuilderModule;
+import dev.demonz.zdiscord.modules.FestivalModule;
 import dev.demonz.zdiscord.modules.FollowModule;
 import dev.demonz.zdiscord.modules.HalloweenHunt;
 import dev.demonz.zdiscord.modules.HalloweenModule;
+import dev.demonz.zdiscord.modules.WinterModule;
 import dev.demonz.zdiscord.modules.LeaderboardModule;
 import dev.demonz.zdiscord.modules.LinkModule;
 import dev.demonz.zdiscord.modules.IntegrationModule;
 import dev.demonz.zdiscord.modules.LiveStatsModule;
 import dev.demonz.zdiscord.modules.PerformanceModule;
 import dev.demonz.zdiscord.modules.ReactionRoleModule;
+import dev.demonz.zdiscord.modules.RoleSyncModule;
 import dev.demonz.zdiscord.modules.StaffChatModule;
 import dev.demonz.zdiscord.modules.StatusModule;
 import dev.demonz.zdiscord.modules.TicketModule;
@@ -47,6 +52,8 @@ import dev.demonz.zdiscord.platform.SpigotAdapter;
 import dev.demonz.zdiscord.storage.MySQLStorage;
 import dev.demonz.zdiscord.storage.StorageManager;
 import dev.demonz.zdiscord.storage.YamlStorage;
+import dev.demonz.zdiscord.util.ModLoaderRuntime;
+import dev.demonz.zdiscord.util.ServerPlatform;
 import dev.demonz.zdiscord.util.StartupBanner;
 import dev.demonz.zdiscord.util.SkinUtil;
 import dev.demonz.zdiscord.util.UpdateChecker;
@@ -68,6 +75,7 @@ public class ZDiscord extends JavaPlugin {
     private ConfigManager configManager;
     private MessageManager messageManager;
     private BotManager botManager;
+    private volatile boolean botReadyHandled;
     private WebhookManager webhookManager;
     private SlashCommandManager slashCommandManager;
     private SetupCommand setupCommand;
@@ -94,6 +102,11 @@ public class ZDiscord extends JavaPlugin {
     private volatile IntegrationModule integrationModule;
     private volatile HalloweenModule halloweenModule;
     private HalloweenHunt halloweenHunt;
+    private volatile WinterModule winterModule;
+    private HalloweenHunt winterHunt;
+    private volatile RoleSyncModule roleSyncModule;
+    private volatile FestivalModule festivalModule;
+    private volatile ServerPlatform serverPlatform;
     private JoinQuitListener joinQuitListener;
     private UpdateChecker updateChecker;
 
@@ -124,23 +137,31 @@ public class ZDiscord extends JavaPlugin {
             halloweenHunt = new HalloweenHunt(storageManager);
             halloweenModule = new HalloweenModule(this, halloweenHunt);
         }
+        if (configManager.getBoolean("winter.enabled", true)) {
+            winterHunt = new HalloweenHunt(storageManager, "winter_snowflakes", "winter");
+            winterModule = new WinterModule(this, winterHunt);
+        }
         craftyAIModule = new dev.demonz.zdiscord.modules.CraftyAIModule(this);
         slashCommandManager = new SlashCommandManager(this);
         setupCommand = new SetupCommand(this);
         if (!botManager.connect()) {
-            ZLogger.error(ZLogger.Category.BOT,
-                    "Failed to connect to Discord. Check bot.token and bot.guild-id in config.yml.");
-            ZLogger.warn(ZLogger.Category.BOT,
-                    "The plugin will continue to load, but Discord features are disabled.");
+            if (!botManager.isConnecting()) {
+                ZLogger.error(ZLogger.Category.BOT,
+                        "Failed to connect to Discord. Check bot.token and bot.guild-id in config.yml.");
+                ZLogger.warn(ZLogger.Category.BOT,
+                        "The plugin will continue to load, but Discord features are disabled.");
+            }
         } else {
             webhookManager = new WebhookManager(this);
             slashCommandManager.registerCommands();
             integrationModule = new IntegrationModule(this);
             integrationModule.init();
+            botReadyHandled = true;
         }
 
         initModules();
         if (halloweenModule != null) halloweenModule.init();
+        if (winterModule != null) winterModule.init();
         registerListeners();
         registerCommands();
 
@@ -159,6 +180,8 @@ public class ZDiscord extends JavaPlugin {
     @Override
     public void onDisable() {
         if (halloweenModule != null) halloweenModule.shutdown();
+        if (winterModule != null) winterModule.shutdown();
+        if (festivalModule != null) festivalModule.shutdown();
         if (craftyAIModule != null) craftyAIModule.close();
         if (updateChecker != null) updateChecker.shutdown();
         ZLogger.info(ZLogger.Category.SYSTEM, "Shutting down ZDiscord...");
@@ -180,6 +203,7 @@ public class ZDiscord extends JavaPlugin {
         if (antiRaidModule != null) antiRaidModule.shutdown();
         if (performanceModule != null) performanceModule.shutdown();
         if (reactionRoleModule != null) reactionRoleModule.shutdown();
+        if (roleSyncModule != null) roleSyncModule.shutdown();
         if (commandLoggerModule != null) commandLoggerModule.shutdown();
         if (staffChatModule != null) staffChatModule.shutdown();
         if (voiceStatusModule != null) voiceStatusModule.shutdown();
@@ -196,9 +220,38 @@ public class ZDiscord extends JavaPlugin {
         instance = null;
     }
 
+    public void onBotReady() {
+        if (botReadyHandled) return;
+        platformAdapter.runSync(() -> {
+            if (botReadyHandled || !isEnabled()) return;
+            botReadyHandled = true;
+            if (webhookManager == null) webhookManager = new WebhookManager(this);
+            slashCommandManager.registerCommands();
+            if (integrationModule == null) {
+                integrationModule = new IntegrationModule(this);
+                integrationModule.init();
+            }
+            initModules();
+            ZLogger.info(ZLogger.Category.BOT,
+                    "Discord connection established; online modules enabled.");
+        });
+    }
+
     public void greetHalloween(org.bukkit.entity.Player player) {
         if (halloweenModule != null) {
             halloweenModule.greetPlayer(player);
+        }
+    }
+
+    public void greetWinter(org.bukkit.entity.Player player) {
+        if (winterModule != null) {
+            winterModule.greetPlayer(player);
+        }
+    }
+
+    public void greetFestival(org.bukkit.entity.Player player) {
+        if (festivalModule != null) {
+            festivalModule.greetPlayer(player);
         }
     }
 
@@ -217,6 +270,37 @@ public class ZDiscord extends JavaPlugin {
                     platformAdapter instanceof FoliaAdapter
                             ? "Folia detected - modern Paper chat events will be used."
                             : "Paper detected - modern chat events will be used.");
+        }
+        serverPlatform = ServerPlatform.detect(
+                getServer().getName(), getServer().getBukkitVersion(),
+                safeMinecraftVersion(), System.getProperty("java.version"), this::hasClass);
+        if (!serverPlatform.javaSupported()) {
+            ZLogger.warn(ZLogger.Category.SYSTEM,
+                    "Java " + serverPlatform.javaMajor() + " detected; ZDiscord 1.6 targets Java "
+                            + ServerPlatform.MIN_JAVA_MAJOR + " for Minecraft 26.x.");
+        }
+        if (!serverPlatform.minecraftSupported()) {
+            ZLogger.warn(ZLogger.Category.SYSTEM,
+                    "Minecraft " + serverPlatform.minecraftVersion()
+                            + " detected; this build targets Java Edition 26.1-26.4.1.");
+        }
+        if (!serverPlatform.modLoaders().isEmpty() || serverPlatform.hybrid()) {
+            ZLogger.info(ZLogger.Category.SYSTEM,
+                    "Mod platform detected: " + serverPlatform.software()
+                            + " (loaders: " + serverPlatform.loaderSummary() + ").");
+            if (!serverPlatform.loadedMods().isEmpty()) {
+                ZLogger.info(ZLogger.Category.SYSTEM,
+                        "Loaded mods (" + serverPlatform.loadedMods().size() + "): "
+                                + String.join(", ", serverPlatform.loadedMods()) + ".");
+            }
+        }
+    }
+
+    private String safeMinecraftVersion() {
+        try {
+            return getServer().getMinecraftVersion();
+        } catch (Throwable ignored) {
+            return "";
         }
     }
 
@@ -286,6 +370,10 @@ public class ZDiscord extends JavaPlugin {
                 () -> new PerformanceModule(this), PerformanceModule::init, PerformanceModule::reload, PerformanceModule::shutdown);
         reactionRoleModule = reconcile(reactionRoleModule, online && configManager.getBoolean("reaction-roles.enabled", true),
                 () -> new ReactionRoleModule(this), ReactionRoleModule::init, ReactionRoleModule::reload, ReactionRoleModule::shutdown);
+        roleSyncModule = reconcile(roleSyncModule, online && configManager.getBoolean("role-sync.enabled", true),
+                () -> new RoleSyncModule(this), RoleSyncModule::init, RoleSyncModule::reload, RoleSyncModule::shutdown);
+        festivalModule = reconcile(festivalModule, configManager.getBoolean("festivals.enabled", true),
+                () -> new FestivalModule(this), FestivalModule::init, FestivalModule::reload, FestivalModule::shutdown);
         commandLoggerModule = reconcile(commandLoggerModule, online && configManager.getBoolean("command-logger.enabled", true),
                 () -> new CommandLoggerModule(this), CommandLoggerModule::init, CommandLoggerModule::reload, CommandLoggerModule::shutdown);
         consoleModule = reconcile(consoleModule, online && usableChannel("channels.console"),
@@ -321,6 +409,7 @@ public class ZDiscord extends JavaPlugin {
         }
 
         getServer().getPluginManager().registerEvents(new LinkEnforcementListener(this), this);
+        getServer().getPluginManager().registerEvents(new RoleSyncListener(this), this);
     }
 
     private void registerCommands() {
@@ -375,6 +464,7 @@ public class ZDiscord extends JavaPlugin {
                         integrationModule = new IntegrationModule(this);
                         integrationModule.init();
                     }
+                    botReadyHandled = true;
                 });
             });
         }
@@ -391,9 +481,25 @@ public class ZDiscord extends JavaPlugin {
             halloweenModule = null;
         }
 
+        if (configManager.getBoolean("winter.enabled", true)) {
+            if (winterModule == null) {
+                if (winterHunt == null) {
+                    winterHunt = new HalloweenHunt(storageManager, "winter_snowflakes", "winter");
+                }
+                winterModule = new WinterModule(this, winterHunt);
+            }
+            winterModule.reload();
+        } else {
+            if (winterModule != null) winterModule.shutdown();
+            winterModule = null;
+        }
+
         if (botManager != null && botManager.isConnected()) {
             botManager.updateActivity();
+            botManager.startActivityRotation();
         }
+        getServer().getPluginManager().callEvent(new ZDiscordReloadEvent(
+                getDescription().getVersion(), Integer.toString(ConfigManager.CURRENT_VERSION)));
         ZLogger.info(ZLogger.Category.SYSTEM, "Configuration reloaded.");
     }
 
@@ -510,6 +616,26 @@ public class ZDiscord extends JavaPlugin {
 
     public HalloweenModule getHalloweenModule() {
         return halloweenModule;
+    }
+
+    public WinterModule getWinterModule() {
+        return winterModule;
+    }
+
+    public RoleSyncModule getRoleSyncModule() {
+        return roleSyncModule;
+    }
+
+    public FestivalModule getFestivalModule() {
+        return festivalModule;
+    }
+
+    public ModLoaderRuntime getModLoaderRuntime() {
+        return serverPlatform == null ? ModLoaderRuntime.empty() : serverPlatform.modLoaderRuntime();
+    }
+
+    public ServerPlatform getServerPlatform() {
+        return serverPlatform;
     }
 
     public JoinQuitListener getJoinQuitListener() {

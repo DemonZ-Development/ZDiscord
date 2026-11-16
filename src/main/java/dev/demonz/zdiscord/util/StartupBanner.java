@@ -43,16 +43,26 @@ public final class StartupBanner {
                 plugin.getFollowModule(),
                 plugin.getConfessionModule(),
                 plugin.getIntegrationModule(),
-                plugin.getHalloweenModule()
+                plugin.getHalloweenModule(),
+                plugin.getWinterModule(),
+                plugin.getRoleSyncModule(),
+                plugin.getFestivalModule()
         );
         String storage = plugin.getStorageManager() != null
                 ? plugin.getStorageManager().getTypeName() : "none";
+        ServerPlatform server = plugin.getServerPlatform();
+        String serverLine = server == null
+                ? plugin.getPlatformAdapter().getPlatformName()
+                : server.software() + " " + server.minecraftVersion()
+                        + " | Java " + server.javaMajor()
+                        + " | Loaders: " + server.loaderSummary();
 
         String bar = "=".repeat(BOX_WIDTH + 4);
         log.info("");
         log.info(bar);
         log.info(pad("  ZDiscord v" + version));
         log.info(pad("  Platform: " + platform));
+        log.info(pad("  Server: " + truncate(serverLine, BOX_WIDTH - 10)));
         log.info(pad("  Bot: " + botName + " | Guild: " + truncate(guildName, 20)));
         log.info(pad("  Modules: " + moduleCount.active() + "/" + moduleCount.total() + " | Storage: " + storage));
         log.info(pad("  Startup: " + startupMs + "ms"));

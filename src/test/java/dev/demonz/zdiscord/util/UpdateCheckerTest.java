@@ -2,6 +2,7 @@ package dev.demonz.zdiscord.util;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -67,5 +68,47 @@ class UpdateCheckerTest {
     void nullsReturnFalse() {
         assertFalse(UpdateChecker.isNewer(null, "1.0.0"));
         assertFalse(UpdateChecker.isNewer("1.0.0", null));
+    }
+
+    @Test
+    void parsesDemonzUpdatePayload() {
+        assertEquals("1.6.0", UpdateChecker.parseDemonzLatest(
+                "{\"latest_version\":\"1.6.0\",\"project\":{\"slug\":\"zdiscord\"}}"));
+        assertTrue(UpdateChecker.parseDemonzLatest("{\"latest_version\":null}") == null);
+        assertTrue(UpdateChecker.parseDemonzLatest("not json") == null);
+        assertTrue(UpdateChecker.parseDemonzLatest("") == null);
+    }
+
+    @Test
+    void parsesModrinthVersionArray() {
+        assertEquals("1.6.0", UpdateChecker.parseModrinthLatest(
+                "[{\"version_number\":\"1.6.0\",\"name\":\"ZDiscord 1.6.0\"}]"));
+        assertTrue(UpdateChecker.parseModrinthLatest("[]") == null);
+        assertTrue(UpdateChecker.parseModrinthLatest("[{\"name\":\"missing\"}]") == null);
+        assertTrue(UpdateChecker.parseModrinthLatest("not json") == null);
+    }
+
+    @Test
+    void newestCombinesDemonzAndModrinthResults() {
+        assertEquals("1.6.0", UpdateChecker.newest("1.6.0", "1.5.0"));
+        assertEquals("1.6.0", UpdateChecker.newest("1.5.0", "1.6.0"));
+        assertEquals("1.5.1", UpdateChecker.newest("1.5.1", null));
+        assertEquals("1.5.1", UpdateChecker.newest(null, "1.5.1"));
+        assertEquals("1.5.1", UpdateChecker.newest("1.5.1", "1.5.1"));
+        assertTrue(UpdateChecker.newest(null, null) == null);
+    }
+
+    @Test
+    void buildsPlatformAndVersionScopedUpdateUrls() {
+        String dzd = UpdateChecker.demonzUrl("1.6.0", "Paper", "26.4");
+        assertTrue(dzd.contains("current_version=1.6.0"));
+        assertTrue(dzd.contains("platform=paper"));
+        assertTrue(dzd.contains("mc=26.4"));
+        assertTrue(dzd.contains("channel=release"));
+        String mr = UpdateChecker.modrinthUrl("Folia", "26.4");
+        assertTrue(mr.contains("loaders="));
+        assertTrue(mr.contains("folia"));
+        assertTrue(mr.contains("game_versions="));
+        assertTrue(mr.contains("26.4"));
     }
 }

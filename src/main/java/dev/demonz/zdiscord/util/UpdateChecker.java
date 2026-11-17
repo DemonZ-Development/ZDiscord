@@ -16,9 +16,11 @@ import org.json.simple.parser.JSONParser;
 
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
-import java.net.URL;
+import java.net.URI;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -27,8 +29,12 @@ import java.util.regex.Pattern;
 public class UpdateChecker implements Listener {
 
     private static final String PROJECT_SLUG = "zdiscord";
-    private static final String API_URL = "https://api.modrinth.com/v2/project/" + PROJECT_SLUG + "/version";
+    private static final String DEMONZ_API_URL =
+            "https://demonz.org/api/projects/" + PROJECT_SLUG + "/updates";
+    private static final String MODRINTH_API_URL =
+            "https://api.modrinth.com/v2/project/" + PROJECT_SLUG + "/version";
     private static final String PAGE_URL = "https://modrinth.com/project/" + PROJECT_SLUG;
+    private static final String USER_AGENT = "DemonZ-Development/ZDiscord";
 
     private static final long REPEAT_CHECK_TICKS = 20L * 60L * 60L * 5L;
     private static final Pattern VERSION_TOKEN = Pattern.compile("(\\d+)\\.(\\d+)(?:\\.(\\d+))?(?:-(.+))?");
@@ -49,32 +55,21 @@ public class UpdateChecker implements Listener {
 
     private void checkForUpdates() {
         if (!running || !plugin.getConfigManager().getBoolean("misc.update-checker", true)) return;
-        HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(API_URL).openConnection();
-            connection.setRequestMethod("GET");
-            connection.setRequestProperty("User-Agent",
-                    "DemonZ-Development/ZDiscord (" + plugin.getDescription().getVersion() + ")");
-            connection.setConnectTimeout(5_000);
-            connection.setReadTimeout(5_000);
-
-            if (connection.getResponseCode() != 200) {
+            String currentVersion = plugin.getDescription().getVersion();
+            ServerPlatform platform = plugin.getServerPlatform();
+            String loader = normalizeLoader(platform == null ? null : platform.software());
+            String mcVersion = platform == null ? null : platform.minecraftVersion();
+            String latest = newest(fetchDemonzLatest(currentVersion, loader, mcVersion),
+                    fetchModrinthLatest(loader, mcVersion));
+            if (!running || !plugin.getConfigManager().getBoolean("misc.update-checker", true)) return;
+            if (latest == null) {
+                plugin.debug("Update check failed: no version returned by DemonZ or Modrinth.");
                 return;
             }
-
-            JSONArray versions;
-            try (InputStreamReader reader = new InputStreamReader(
-                    connection.getInputStream(), StandardCharsets.UTF_8)) {
-                versions = (JSONArray) new JSONParser().parse(reader);
-            }
-            if (versions.isEmpty()) return;
-
-            JSONObject latest = (JSONObject) versions.get(0);
-            if (!running || !plugin.getConfigManager().getBoolean("misc.update-checker", true)) return;
             String previousVersion = latestVersion;
-            latestVersion = (String) latest.get("version_number");
+            latestVersion = latest;
 
-            String currentVersion = plugin.getDescription().getVersion();
             updateAvailable = isNewer(latestVersion, currentVersion);
             plugin.debug("Update check: running v" + currentVersion
                     + ", latest is v" + latestVersion);
@@ -91,8 +86,6 @@ public class UpdateChecker implements Listener {
             }
         } catch (Exception e) {
             plugin.debug("Update check failed: " + e.getMessage());
-        } finally {
-            if (connection != null) connection.disconnect();
         }
     }
 
@@ -158,6 +151,128 @@ public class UpdateChecker implements Listener {
         return m.group(4);
     }
 
+    static String newest(String first, String second) {
+        String a = first == null || first.isBlank() ? null : first.trim();
+        String b = second == null || second.isBlank() ? null : second.trim();
+        if (a == null) return b;
+        if (b == null) return a;
+        return isNewer(b, a) ? b : a;
+    }
+
+    static String parseDemonzLatest(String json) {
+        if (json == null || json.isBlank()) return null;
+        try {
+            Object parsed = new JSONParser().parse(json);
+            if (!(parsed instanceof JSONObject root)) return null;
+            Object latest = root.get("latest_version");
+            if (latest instanceof String value && !value.isBlank()) return value.trim();
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    static String parseModrinthLatest(String json) {
+        if (json == null || json.isBlank()) return null;
+        try {
+            Object parsed = new JSONParser().parse(json);
+            if (!(parsed instanceof JSONArray versions) || versions.isEmpty()) return null;
+            Object first = versions.get(0);
+            if (!(first instanceof JSONObject entry)) return null;
+            Object version = entry.get("version_number");
+            if (version instanceof String value && !value.isBlank()) return value.trim();
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    static String demonzUrl(String currentVersion, String loader, String mcVersion) {
+        StringBuilder url = new StringBuilder(DEMONZ_API_URL);
+        String sep = "?";
+        if (currentVersion != null && !currentVersion.isBlank()) {
+            url.append(sep).append("current_version=").append(encode(currentVersion.trim()));
+            sep = "&";
+        }
+        String normalized = normalizeLoader(loader);
+        if (normalized != null) {
+            url.append(sep).append("platform=").append(encode(normalized));
+            sep = "&";
+        }
+        if (mcVersion != null && !mcVersion.isBlank() && !"unknown".equalsIgnoreCase(mcVersion)) {
+            url.append(sep).append("mc=").append(encode(mcVersion.trim()));
+            sep = "&";
+        }
+        url.append(sep).append("channel=release");
+        return url.toString();
+    }
+
+    static String modrinthUrl(String loader, String mcVersion) {
+        StringBuilder url = new StringBuilder(MODRINTH_API_URL);
+        String sep = "?";
+        String normalized = normalizeLoader(loader);
+        if (normalized != null) {
+            url.append(sep).append("loaders=").append(encode("[\"" + normalized + "\"]"));
+            sep = "&";
+        }
+        if (mcVersion != null && !mcVersion.isBlank() && !"unknown".equalsIgnoreCase(mcVersion)) {
+            url.append(sep).append("game_versions=").append(encode("[\"" + mcVersion.trim() + "\"]"));
+        }
+        return url.toString();
+    }
+
+    private static String normalizeLoader(String software) {
+        if (software == null || software.isBlank()) return null;
+        String lower = software.trim().toLowerCase(Locale.ROOT);
+        if (lower.contains("folia")) return "folia";
+        if (lower.contains("purpur")) return "purpur";
+        if (lower.contains("paper")) return "paper";
+        if (lower.contains("spigot")) return "spigot";
+        if (lower.contains("bukkit")) return "bukkit";
+        return null;
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    private static String fetchDemonzLatest(String currentVersion, String loader, String mcVersion) {
+        String body = fetch(demonzUrl(currentVersion, loader, mcVersion));
+        return body == null ? null : parseDemonzLatest(body);
+    }
+
+    private static String fetchModrinthLatest(String loader, String mcVersion) {
+        String body = fetch(modrinthUrl(loader, mcVersion));
+        return body == null ? null : parseModrinthLatest(body);
+    }
+
+    private static String fetch(String url) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
+            connection.setRequestMethod("GET");
+            connection.setRequestProperty("User-Agent", USER_AGENT);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setConnectTimeout(5_000);
+            connection.setReadTimeout(5_000);
+            if (connection.getResponseCode() != 200) return null;
+            try (InputStreamReader reader = new InputStreamReader(
+                    connection.getInputStream(), StandardCharsets.UTF_8)) {
+                StringBuilder body = new StringBuilder();
+                char[] buffer = new char[2048];
+                int read;
+                while ((read = reader.read(buffer)) != -1) {
+                    body.append(buffer, 0, read);
+                }
+                return body.toString();
+            }
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         if (!running || !plugin.getConfigManager().getBoolean("misc.update-checker", true)) return;
@@ -203,24 +318,6 @@ public class UpdateChecker implements Listener {
     }
 
     public static String fetchLatestSync() {
-        HttpURLConnection connection = null;
-        try {
-            connection = (HttpURLConnection) new URL(API_URL).openConnection();
-            connection.setConnectTimeout(5_000);
-            connection.setReadTimeout(5_000);
-            if (connection.getResponseCode() != 200) return null;
-
-            JSONArray versions;
-            try (InputStreamReader reader = new InputStreamReader(
-                    connection.getInputStream(), StandardCharsets.UTF_8)) {
-                versions = (JSONArray) new JSONParser().parse(reader);
-            }
-            if (versions.isEmpty()) return null;
-            return (String) ((JSONObject) versions.get(0)).get("version_number");
-        } catch (Exception e) {
-            return null;
-        } finally {
-            if (connection != null) connection.disconnect();
-        }
+        return newest(fetchDemonzLatest(null, null, null), fetchModrinthLatest(null, null));
     }
 }

@@ -1,0 +1,50 @@
+plugins {
+    id 'java-library'
+}
+
+def generatedSources = layout.buildDirectory.dir('generated/sources/plugin')
+tasks.register('preparePluginSources', Sync) {
+    from rootProject.file('../src/main/java')
+    include 'dev/demonz/zdiscord/discord/PanelMessage.java'
+    include 'dev/demonz/zdiscord/discord/TicketTranscript.java'
+    include 'dev/demonz/zdiscord/discord/TicketTranscriptService.java'
+    include 'dev/demonz/zdiscord/modules/FollowerStore.java'
+    include 'dev/demonz/zdiscord/modules/HalloweenHunt.java'
+    include 'dev/demonz/zdiscord/modules/TicketCounts.java'
+    include 'dev/demonz/zdiscord/modules/TicketState.java'
+    include 'dev/demonz/zdiscord/storage/SerialTaskQueue.java'
+    include 'dev/demonz/zdiscord/storage/StorageManager.java'
+    include 'dev/demonz/zdiscord/util/FestivalCalendar.java'
+    include 'dev/demonz/zdiscord/util/HalloweenEasterEgg.java'
+    include 'dev/demonz/zdiscord/util/HalloweenWindow.java'
+    include 'dev/demonz/zdiscord/util/HeadUtil.java'
+    include 'dev/demonz/zdiscord/util/LuckPermsBridge.java'
+    include 'dev/demonz/zdiscord/util/ModLoaderRuntime.java'
+    include 'dev/demonz/zdiscord/util/PlaytimeTracker.java'
+    into generatedSources
+}
+
+sourceSets {
+    main {
+        java.srcDir generatedSources
+        resources {
+            srcDir rootProject.file('../src/main/resources')
+            include 'config.yml'
+            include 'messages.yml'
+        }
+    }
+}
+
+tasks.named('compileJava') { dependsOn 'preparePluginSources' }
+
+dependencies {
+    api('net.dv8tion:JDA:6.5.0') {
+        exclude group: 'club.minnced', module: 'opus-java'
+    }
+    implementation 'org.yaml:snakeyaml:2.5'
+    compileOnly 'com.google.code.gson:gson:2.11.0'
+    testImplementation platform('org.junit:junit-bom:5.11.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'com.google.code.gson:gson:2.11.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}

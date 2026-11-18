@@ -1,0 +1,179 @@
+plugins {
+    id 'base'
+}
+
+def mc = (project.findProperty('mcVersion') ?: '26.4.1').toString()
+def mcTargets = [
+    '26.1'  : [
+        apiDir      : 'mc261',
+        mcRange     : '[26.1,26.2)',
+        fabricRange : '>=26.1 <26.2',
+        fabricApi   : '0.155.5+26.1.2',
+        neoForge    : '26.1.0.19-beta',
+        neoForgeMin : '26.1.0.1-beta',
+        forge       : '26.1-62.0.9',
+        forgeMajor  : '62',
+        packMin     : '[101, 1]',
+        packMax     : '101'
+    ],
+    '26.1.1': [
+        apiDir      : 'mc261',
+        mcRange     : '[26.1.1,26.2)',
+        fabricRange : '>=26.1 <26.2',
+        fabricApi   : '0.155.5+26.1.2',
+        neoForge    : '26.1.1.15-beta',
+        neoForgeMin : '26.1.1.0-beta',
+        forge       : '26.1.1-63.0.2',
+        forgeMajor  : '63',
+        packMin     : '[101, 1]',
+        packMax     : '101'
+    ],
+    '26.1.2': [
+        apiDir      : 'mc261',
+        mcRange     : '[26.1,26.2)',
+        fabricRange : '>=26.1 <26.2',
+        fabricApi   : '0.155.5+26.1.2',
+        neoForge    : '26.1.2.130',
+        neoForgeMin : '26.1.2.0-beta',
+        forge       : '26.1.2-64.1.8',
+        forgeMajor  : '64',
+        packMin     : '[101, 1]',
+        packMax     : '101'
+    ],
+    '26.2'  : [
+        apiDir      : 'mc261',
+        mcRange     : '[26.2,26.3)',
+        fabricRange : '>=26.2 <26.3',
+        fabricApi   : '0.161.2+26.2',
+        neoForge    : '26.2.0.95',
+        neoForgeMin : '26.2.0.0-beta',
+        forge       : '26.2-65.1.10',
+        forgeMajor  : '65',
+        packMin     : '[107, 1]',
+        packMax     : '107'
+    ],
+    '26.3'  : [
+        apiDir      : 'mc261',
+        mcRange     : '[26.3,26.4)',
+        fabricRange : '>=26.3 <26.4',
+        fabricApi   : '0.170.0+26.3',
+        neoForge    : '26.3.0.119',
+        neoForgeMin : '26.3.0.0-beta',
+        forge       : '26.3-66.1.13',
+        forgeMajor  : '66',
+        packMin     : '121',
+        packMax     : '121'
+    ],
+    '26.4'  : [
+        apiDir      : 'mc264',
+        mcRange     : '[26.4,26.5)',
+        fabricRange : '>=26.4 <26.5',
+        fabricApi   : '0.169.4+26.4',
+        neoForge    : '26.4.0.34-beta',
+        neoForgeMin : '26.4.0.0-beta',
+        forge       : '26.4-67.0.8',
+        forgeMajor  : '67',
+        packMin     : '129',
+        packMax     : '129'
+    ],
+    '26.4.1': [
+        apiDir      : 'mc264',
+        mcRange     : '[26.4.1,26.5)',
+        fabricRange : '>=26.4.1 <26.5',
+        fabricApi   : '0.170.0+26.4.1',
+        neoForge    : '26.4.1.3-beta',
+        neoForgeMin : '26.4.1.0-beta',
+        forge       : '26.4.1-68.0.1',
+        forgeMajor  : '68',
+        packMin     : '129',
+        packMax     : '129'
+    ]
+]
+def target = mcTargets[mc]
+if (target == null) {
+    throw new GradleException("Unsupported mcVersion '${mc}'. Expected one of: ${mcTargets.keySet()}")
+}
+
+def pomText = file('../pom.xml').text
+def versionMatcher = pomText =~ /<artifactId>ZDiscord<\/artifactId>\s*<version>([^<]+)<\/version>/
+if (!versionMatcher.find()) {
+    throw new GradleException('Could not read project version from ../pom.xml')
+}
+def releaseVersion = versionMatcher.group(1)
+
+allprojects {
+    group = 'dev.demonz.zdiscord'
+    version = releaseVersion
+    ext.minecraftVersion = mc
+    ext.apiDir = target.apiDir
+    ext.mcRange = target.mcRange
+    ext.fabricMcRange = target.fabricRange
+    ext.fabricApiVersion = target.fabricApi
+    ext.neoForgeVersion = target.neoForge
+    ext.neoForgeRange = "[${target.neoForgeMin},)"
+    ext.forgeVersion = target.forge
+    ext.forgeLoaderMajor = target.forgeMajor
+    ext.packMinFormat = target.packMin
+    ext.packMaxFormat = target.packMax
+    repositories {
+        mavenCentral()
+        maven { url = 'https://libraries.minecraft.net/' }
+    }
+}
+
+subprojects {
+    apply plugin: 'java'
+    java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = 25
+    }
+    tasks.withType(Test).configureEach { useJUnitPlatform() }
+    if (name != 'common') {
+        sourceSets.main.java.srcDir rootProject.file('shared/src/main/java')
+        sourceSets.main.java.srcDir rootProject.file("shared/src/${project.ext.apiDir}/java")
+        sourceSets.main.java.srcDir file("src/${project.ext.apiDir}/java")
+        if (name == 'neoforge') {
+            dependencies {
+                implementation(project(':common')) {
+                    exclude group: 'org.slf4j', module: 'slf4j-api'
+                }
+            }
+        } else {
+            dependencies { implementation project(':common') }
+        }
+        if (name != 'neoforge') {
+            tasks.matching { it.name == 'jar' }.configureEach {
+                from project(':common').sourceSets.main.output
+            }
+        }
+        tasks.named('processResources') {
+            def range = project.ext.mcRange
+            def fRange = project.ext.fabricMcRange
+            def nfRange = project.ext.neoForgeRange
+            def fgMajor = project.ext.forgeLoaderMajor
+            def pMin = project.ext.packMinFormat
+            def pMax = project.ext.packMaxFormat
+            inputs.property 'minecraftVersion', mc
+            inputs.property 'minecraftRange', range
+            inputs.property 'fabricMinecraftRange', fRange
+            inputs.property 'neoforgeRange', nfRange
+            inputs.property 'forgeLoaderMajor', fgMajor
+            inputs.property 'packMinFormat', pMin
+            inputs.property 'packMaxFormat', pMax
+            inputs.property 'version', project.version
+            filesMatching(['fabric.mod.json', 'META-INF/*.toml', 'pack.mcmeta']) {
+                expand(
+                    version: project.version,
+                    minecraftVersion: mc,
+                    minecraftRange: range,
+                    fabricMinecraftRange: fRange,
+                    neoforgeRange: nfRange,
+                    forgeLoaderMajor: fgMajor,
+                    packMinFormat: pMin,
+                    packMaxFormat: pMax
+                )
+            }
+        }
+    }
+}

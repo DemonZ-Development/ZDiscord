@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "zdiscord",
+  "version": "${version}",
+  "name": "ZDiscord",
+  "description": "Discord integration for Minecraft 26.x modded servers (chat bridge, webhooks, tickets, leaderboards, linking, role sync, seasonal events, festivals).",
+  "authors": ["DemonZ Development"],
+  "license": "Apache-2.0",
+  "environment": "server",
+  "entrypoints": {"server": ["dev.demonz.zdiscord.fabric.ZDiscordFabric"]},
+  "mixins": ["zdiscord.mixins.json"],
+  "depends": {
+    "minecraft": "${fabricMinecraftRange}",
+    "java": ">=25",
+    "fabricloader": ">=0.18.4",
+    "fabric-api": "*"
+  }
+}

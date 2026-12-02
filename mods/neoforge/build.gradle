@@ -1,0 +1,66 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+evaluationDependsOn(':common')
+
+sourceSets {
+    main {
+        java.srcDir rootProject.file('common/src/main/java')
+        java.srcDir project(':common').file('build/generated/sources/plugin')
+        resources {
+            srcDir rootProject.file('../src/main/resources')
+            exclude 'plugin.yml'
+        }
+    }
+}
+
+tasks.named('compileJava') { dependsOn ':common:preparePluginSources' }
+
+neoForge {
+    version = neoForgeVersion
+    runs {
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        zdiscord {
+            sourceSet sourceSets.main
+            sourceSet project(':common').sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    def libs = [
+        'net.dv8tion:JDA:6.5.0',
+        'com.neovisionaries:nv-websocket-client:2.14',
+        'com.squareup.okhttp3:okhttp-jvm:5.4.0',
+        'com.squareup.okio:okio-jvm:3.17.0',
+        'org.jetbrains.kotlin:kotlin-stdlib:2.1.21',
+        'org.apache.commons:commons-collections4:4.5.0',
+        'net.sf.trove4j:core:3.1.0',
+        'com.fasterxml.jackson.core:jackson-core:2.22.0',
+        'com.fasterxml.jackson.core:jackson-databind:2.22.0',
+        'com.fasterxml.jackson.core:jackson-annotations:2.22',
+        'com.google.crypto.tink:tink:1.18.0',
+        'org.yaml:snakeyaml:2.5'
+    ]
+    libs.each { coordinate ->
+        jarJar(implementation(coordinate) {
+            if (coordinate.startsWith('net.dv8tion:JDA:')) {
+                exclude group: 'org.slf4j', module: 'slf4j-api'
+            }
+        }) {
+            version {
+                prefer coordinate.split(':')[2]
+            }
+        }
+    }
+}
+
+tasks.named('jar') {
+    archiveFileName = "ZDiscord-neoforge-${minecraftVersion}-${project.version}.jar"
+}

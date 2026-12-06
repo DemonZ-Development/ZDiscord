@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[${forgeLoaderMajor},)"
+license="Apache-2.0"
+
+[[mods]]
+modId="zdiscord"
+version="${version}"
+displayName="ZDiscord"
+authors="DemonZ Development"
+displayTest="IGNORE_SERVER_VERSION"
+description="Discord integration for Minecraft 26.x modded servers (chat bridge, webhooks, tickets, leaderboards, linking, role sync, seasonal events, festivals)."
+
+[[dependencies.zdiscord]]
+modId="forge"
+mandatory=true
+versionRange="[${forgeLoaderMajor},)"
+ordering="NONE"
+side="SERVER"
+
+[[dependencies.zdiscord]]
+modId="minecraft"
+mandatory=true
+versionRange="${minecraftRange}"
+ordering="NONE"
+side="SERVER"

@@ -1,0 +1,60 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '[7.0.29,8.0)'
+    id 'net.minecraftforge.jarjar' version '0.2.3'
+}
+
+evaluationDependsOn(':common')
+
+minecraft {
+    runs {
+        register('server') {
+            workingDir = layout.projectDirectory.dir('run')
+            args '--nogui'
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+jarJar.register()
+
+tasks.named('jar') {
+    archiveClassifier = 'slim'
+}
+
+tasks.named('jarJar') {
+    archiveClassifier = null
+    archiveFileName = "ZDiscord-forge-${minecraftVersion}-${project.version}.jar"
+}
+
+tasks.named('build') {
+    dependsOn 'jarJar'
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${forgeVersion}")
+
+    def libs = [
+        'net.dv8tion:JDA:6.5.0',
+        'com.neovisionaries:nv-websocket-client:2.14',
+        'com.squareup.okhttp3:okhttp-jvm:5.4.0',
+        'com.squareup.okio:okio-jvm:3.17.0',
+        'org.jetbrains.kotlin:kotlin-stdlib:2.1.21',
+        'org.apache.commons:commons-collections4:4.5.0',
+        'net.sf.trove4j:core:3.1.0',
+        'com.fasterxml.jackson.core:jackson-core:2.22.0',
+        'com.fasterxml.jackson.core:jackson-databind:2.22.0',
+        'com.fasterxml.jackson.core:jackson-annotations:2.22',
+        'com.google.crypto.tink:tink:1.18.0',
+        'org.yaml:snakeyaml:2.5'
+    ]
+    libs.each { coordinate ->
+        implementation coordinate
+        jarJar(coordinate)
+    }
+}

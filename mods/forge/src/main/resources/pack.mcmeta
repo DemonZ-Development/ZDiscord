@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "ZDiscord resources",
+    "min_format": ${packMinFormat},
+    "max_format": ${packMaxFormat}
+  }
+}

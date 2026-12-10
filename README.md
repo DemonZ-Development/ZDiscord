@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="images/banner.png" alt="ZDiscord — Minecraft and Discord, connected" width="100%">
+<img src="assets/banner-card.webp" alt="ZDiscord - Minecraft and Discord, connected" width="100%">
 
 # ZDiscord
 
@@ -22,7 +22,7 @@ ZDiscord connects your Minecraft server to Discord. Chat flows both ways, player
 |---|---|---|
 | **Slash commands** | Native JDA 6 slash commands + buttons | Bolted-on text commands |
 | **Folia support** | Built-in regionized multithreading | No Folia support |
-| **Modular design** | 16+ toggleable modules | Chat bridge only |
+| **Modular design** | 20 toggleable modules | Chat bridge only |
 | **Account linking** | One-time codes + role grants | Clunky multi-step process |
 | **Ticket system** | Built-in dropdown panel with categories | Requires separate plugin |
 | **Config migration** | Automatic schema upgrades | Manual editing |
@@ -53,6 +53,13 @@ ZDiscord connects your Minecraft server to Discord. Chat flows both ways, player
 - **DemonZ integrations** — Optional Onlysleep sleep/night messages and RedstoneReboot restart alerts share the events channel (or dedicated channels).
 - **SkinsRestorer avatars** — Player cards and chat webhooks use the active restored skin when available, with safe Java/Bedrock fallbacks.
 - **Halloween event** — A configurable seasonal mob hunt with personal points, standings, milestones, and finale rewards. Choose eligible worlds, mob types, game modes, and timezone. Optional titles, particles, and ambient sounds are disabled by default. Scores survive restarts; disable the entire event with `halloween.enabled: false`.
+- **Winter event** — A second seasonal mob hunt running through the winter holidays (`winter.window-start` / `winter.window-end`, default `12-15` to `01-05`). Players collect snowflakes from eligible kills, with their own standings, live panel, milestones, countdown, and finale rewards. Toggle with `winter.enabled: false`.
+- **Role sync** — Map Discord roles to LuckPerms groups in either direction (`role-sync.mappings`), with sync on link, join, Discord role changes, and an interval. An optional linked group is granted on link and removed on unlink. Requires LuckPerms for Minecraft group changes; manage with `/zdiscord roles`.
+- **Festivals** — Configurable yearly festivals (Christmas, New Year, Halloween, Valentine's Day, St. Patrick's Day, April Fools' Day by default). A console countdown runs for the 30 days before each festival and stops after it. Event-day wishes go to the console, in-game admins, and the admin Discord channel only.
+- **Minecraft 26.x and mod-loader support**: Built for Java Edition 26.1 through 26.4.1 on Paper, Folia, Spigot, and Purpur, with detection for hybrid servers (Youer, Cardboard, Mohist, Arclight, Magma) and Fabric, Quilt, NeoForge, and Forge. Runtime probing reports loader versions and loaded mod counts in `/zdiscord status`, `/zdiscord diagnostics`, `/zdiscord dump`, the startup banner, and the `ServerInfo` API model.
+- **Rotating bot status** — `bot.activity.rotation` cycles through status lines on `bot.activity.rotation-interval-seconds` with `%online%` and `%max%` placeholders.
+- **Multi-source update checks** — Version checks combine the DemonZ API and Modrinth and pick the newest release.
+- **Extensible API** — New Bukkit events for chat bridging, unlinks, broadcasts, tickets, reloads, and bot ready, plus platform and module introspection through `ZDiscordAPI`.
 
 Tickets close automatically after `tickets.auto-close-hours` without a message, including time spent offline. The check runs every minute; set the value to `0` to disable it. Staff claims are saved in the selected storage backend and survive restarts; another staff member cannot replace an existing claim. Closing or externally deleting a ticket clears its claim. Transcript exports include the latest message and page through all available history in chronological order, including attachment links and embed content. Large exports are split into upload-sized Markdown files. Deleted messages and expired attachment downloads cannot be recovered.
 
@@ -62,14 +69,16 @@ Discord attachments appear as individual clickable Minecraft links. `chat.attach
 
 ## Requirements
 
-- Java 17 or newer
-- Paper 1.20.4 or newer, Folia, or Spigot 1.20.4 or newer
+- Java 25 or newer
+- Minecraft Java Edition 26.1 through 26.4.1
+- Paper 26.1 or newer, Folia, Spigot 26.1 or newer, or Purpur 26.x
+- Hybrid servers with Fabric, Quilt, NeoForge, or Forge mods (Youer, Cardboard, Mohist, Arclight, Magma) are detected and supported for the plugin's Bukkit features
 - A Discord bot token with **Server Members** and **Message Content** intents enabled
 - MySQL 8.0 or newer when using the optional MySQL storage backend (the JDBC driver is bundled)
 
 ## Installation
 
-1. Download `ZDiscord-1.5.0.jar` from the [Releases](https://github.com/DemonZ-Development/ZDiscord/releases) page.
+1. Download `ZDiscord-1.6.0.jar` from the [Releases](https://github.com/DemonZ-Development/ZDiscord/releases) page.
 2. Place the JAR in your server's `plugins/` directory.
 3. Start the server to generate the default `config.yml` and `messages.yml`.
 4. Open `plugins/ZDiscord/config.yml` and set:
@@ -98,6 +107,9 @@ All configuration lives in `plugins/ZDiscord/config.yml`. Summary of major secti
 | `tickets` | Categories, panel appearance, support roles |
 | `confessions` | Confession channel, cooldown, and color |
 | `halloween` | Seasonal calendar, hunting rules, cosmetics, broadcasts, standings, and rewards |
+| `winter` | Winter seasonal calendar, snowflake hunt rules, cosmetics, broadcasts, standings, and rewards |
+| `role-sync` | Discord role to LuckPerms group mappings, linked group, and sync triggers |
+| `festivals` | Festival list, countdown window, admin channel, and admin permission |
 | `follow` | Enable/disable follow features |
 | `command-logger` | Watched and critical commands |
 | `staff-chat`, `voice-status` | Staff chat bridge and voice status indicator |
@@ -122,6 +134,42 @@ Finale markers prevent repeated payouts after ordinary reloads and graceful rest
 
 Players can use `/zdiscord halloween` to see the event's state, date, and their own score, or `/zdiscord halloween top` for standings. `zdiscord.halloween` is granted to players by default. The commands also work from the server console, which omits a personal score.
 
+### Winter event
+
+The winter event mirrors the Halloween hunt with its own `winter.*` configuration section, messages, scores, and rewards. It is active by default from `12-15` through `01-05`, wrapping across New Year, so December 15 falls inside the window. Set `winter.enabled: false` to disable the module while keeping recorded snowflake totals.
+
+Configuration follows the same shape as `halloween`: `winter.window-start` and `winter.window-end` (`MM-DD`, inclusive), `winter.timezone`, `winter.channel` (falling back to `channels.events`), `winter.hunting.*`, `winter.cosmetics.*` (opt-in), `winter.countdown.*`, `winter.live-panel.*`, `winter.milestones`, `winter.boss-multiplier`, `winter.top-n`, and `winter.rewards.winner` / `participant`. Messages use the `winter-*` keys in `messages.yml`. Players check their snowflakes with `/zdiscord winter`, standings with `/zdiscord winter top`, and Discord users can run `/winter`.
+
+The default palette is blue (`winter.color: "#3498DB"`) with `SNOWFLAKE` particles and `BLOCK_SNOW_PLACE` sound for opted-in cosmetics.
+
+### Role sync
+
+Role sync connects Discord roles with LuckPerms groups for linked players. Add mappings under `role-sync.mappings`, each with `discord-role-id`, `luckperms-group`, and a `direction` of `discord-to-minecraft` (the default), `minecraft-to-discord`, or `both`. Sync runs when a player links, joins the server, changes a mapped Discord role, or on the interval in `role-sync.sync-interval-seconds` (0 disables interval sync). Set `role-sync.linked-group` to grant every linked player a LuckPerms group automatically; `remove-on-unlink` controls whether synced groups and Discord roles are removed when a player unlinks. Minecraft group changes need LuckPerms installed; without it the module logs one warning and Discord-to-Minecraft mappings stay inert.
+
+Run `/zdiscord roles` for status, `/zdiscord roles list` to review mappings, and `/zdiscord roles sync [player]` to queue a sync (permission `zdiscord.roles`, granted to operators by default).
+
+### Festivals
+
+Festivals are yearly `MM-DD` dates in `festivals.events`, each with an `id`, `name`, `date`, and `wish`. The defaults are Christmas (12-25), New Year (01-01), Halloween (10-31), Valentine's Day (02-14), St. Patrick's Day (03-17), and April Fools' Day (04-01) — add, rename, or remove entries freely, then run `/zdiscord reload`.
+
+A countdown appears in the console once per day during the `festivals.countdown-days` window before each festival (30 days by default) and stops after the festival day. On the festival day itself, the wish is posted once to the console, sent in-game only to players with `festivals.admin-permission` (default `zdiscord.admin`), and posted to the admin Discord channel from `festivals.admin-channel` (falling back to `channels.admin`, then `staff-chat.channel`). Wishes are never broadcast to every player. Admins who join later on the festival day receive the wish on join.
+
+`/zdiscord festivals` lists the next festival and every configured date with its countdown state; `/zdiscord festivals <id>` shows one festival. Discord users can run `/festivals` for the same list. Set `festivals.enabled: false` to disable the module, or `festivals.timezone` to an IANA name so dates follow your community instead of the server clock.
+
+## Native mod builds (Fabric, NeoForge, and Forge)
+
+Besides the Bukkit plugin, ZDiscord ships server-side mods for dedicated modded servers without Bukkit:
+
+- **Fabric**: `ZDiscord-fabric-<mc>-<version>.jar` for `26.1.2` (covers `26.1`, `26.1.1`, and `26.1.2`), `26.2`, `26.3`, `26.4`, and `26.4.1` (Fabric Loader 0.18.4+, Fabric API required), Java 25.
+- **NeoForge**: `ZDiscord-neoforge-<mc>-<version>.jar` for `26.1`, `26.1.1`, `26.1.2`, `26.2`, `26.3`, `26.4`, and `26.4.1`, Java 25.
+- **Forge**: `ZDiscord-forge-<mc>-<version>.jar` for `26.1` (Forge 62), `26.1.1` (Forge 63), `26.1.2` (Forge 64), `26.2` (Forge 65), `26.3` (Forge 66), `26.4` (Forge 67), and `26.4.1` (Forge 68), Java 25.
+
+Drop the matching jar into the server's `mods/` folder. Configuration lives in `config/zdiscord/config.yml` with the same keys and format as the plugin (including automatic v18 migration), plus `messages.yml` and a `data/` folder using the same storage filenames, so linked accounts and counters carry over when moving between the plugin and a mod build.
+
+All three loaders include parity with the plugin: two-way chat bridge with webhook avatars, reply quotes, and clickable attachments; server status, performance, and live-stats auto-updating embeds; paginated leaderboards with live refresh; support tickets with dropdown categories, claims, inactivity auto-close, and Markdown transcripts; staff chat (`/sc`, `/staffchat`); anonymous confessions (`/confess`); console streaming and allowlisted `!` commands; anti-raid lockdown; command logging; player profiles and join-DM follow notifications; reaction roles; voice status tab-list indicators; CraftyAI (`/crafty`); Discord `/setup` wizard; Halloween and Winter seasonal hunts with optional cosmetics; Discord to LuckPerms role sync; festival countdowns and admin-only wishes; update checks scoped to the loader and Minecraft version on both DemonZ and Modrinth APIs; all 18 Discord slash commands; and all in-game commands (`/zdiscord` / `/zd`, `/link`, `/discord`, `/sc`, `/confess`). Admin commands require operator level 2 or higher.
+
+Note: `storage.type: mysql` and the optional Bukkit-only Onlysleep/RedstoneReboot/SkinsRestorer hooks remain plugin features; the native mods use YAML storage with identical filenames and `mc-heads.net` avatar fallbacks.
+
 ## Commands
 
 ### In-game
@@ -132,9 +180,13 @@ Players can use `/zdiscord halloween` to see the event's state, date, and their 
 | `/zdiscord status` | `zdiscord.admin` | Show bot and platform status |
 | `/zdiscord diagnostics` | `zdiscord.admin` | Show storage, Discord, skin, platform, and module health |
 | `/zdiscord link` / `/link` | `zdiscord.link` | Generate a link code |
+| `/zdiscord unlink [player]` | `zdiscord.link` / `zdiscord.admin` | Unlink your account, or another player's |
 | `/zdiscord embed <title> <description>` | `zdiscord.embed` | Send a custom embed |
 | `/zdiscord ticket <subject>` | `zdiscord.ticket` | Open a support ticket |
 | `/zdiscord halloween [status\|top]` | `zdiscord.halloween` | Show the event state, personal points, or standings |
+| `/zdiscord winter [status\|top]` | `zdiscord.winter` | Show the winter event state, snowflakes, or standings |
+| `/zdiscord festivals [status\|<festival>]` | `zdiscord.festivals` | Show festival countdowns and dates |
+| `/zdiscord roles [status\|list\|sync [player]]` | `zdiscord.roles` | Show or run Discord to LuckPerms role sync |
 | `/zdiscord panel` | `zdiscord.admin` | (Re)post the ticket panel |
 | `/zdiscord lockdown` | `zdiscord.admin` | Toggle anti-raid lockdown |
 | `/zdiscord update [check\|dismiss]` | `zdiscord.admin` | Manual update check / dismiss banner |
@@ -151,6 +203,7 @@ Players can use `/zdiscord halloween` to see the event's state, date, and their 
 | `/players` | Online players |
 | `/tps` | Server performance |
 | `/link <code>` | Link a Discord account to a Minecraft account |
+| `/unlink` | Unlink your Discord account from Minecraft |
 | `/ticket <subject>` | Open a support ticket |
 | `/panel` | (Re)post the ticket panel (admin) |
 | `/leaderboard <stat>` | View kills, deaths, or playtime leaderboard |
@@ -160,6 +213,8 @@ Players can use `/zdiscord halloween` to see the event's state, date, and their 
 | `/unfollow <player>` | Stop following a player |
 | `/confess <message>` | Post an anonymous confession |
 | `/halloween` | Halloween event status and current standings |
+| `/winter` | Winter event status and current standings |
+| `/festivals` | Upcoming festival countdowns |
 | `/crafty <question>` | Ask a question via CraftyAI |
 | `/setup` | Open the setup wizard |
 
@@ -171,14 +226,45 @@ cd ZDiscord
 mvn clean package
 ```
 
-The shaded JAR is written to `target/ZDiscord-1.5.0.jar`.
+The shaded JAR is written to `target/ZDiscord-1.6.0.jar`.
+
+Native mod builds are Gradle projects under `mods/`:
+
+```bash
+cd mods
+./gradlew -PmcVersion=26.1.2 :common:test :fabric:build :neoforge:build :forge:build
+./gradlew -PmcVersion=26.1 :neoforge:build :forge:build
+./gradlew -PmcVersion=26.1.1 :neoforge:build :forge:build
+./gradlew -PmcVersion=26.2 :fabric:build :neoforge:build :forge:build
+./gradlew -PmcVersion=26.3 :fabric:build :neoforge:build :forge:build
+./gradlew -PmcVersion=26.4 :fabric:build :neoforge:build :forge:build
+./gradlew -PmcVersion=26.4.1 :fabric:build :neoforge:build :forge:build
+```
+
+This writes 19 mod JARs across `26.1` through `26.4.1` into each loader project's `build/libs/` folder. The loader-agnostic core lives in `mods/common`, the shared Minecraft layer (with `mc261` and `mc264` shims for `26.1`-`26.3` vs `26.4+` APIs) in `mods/shared`, and each loader's entrypoint and event wiring in `mods/fabric`, `mods/neoforge`, and `mods/forge`.
 
 ## Developer API
 
 Other Bukkit plugins can obtain `ZDiscordAPI` through Bukkit's services manager
-or `ZDiscordProvider.get()`. In 1.3.0 the API can also queue plain messages and
-rich `EmbedData` objects to any configured Discord channel path. ZDiscord itself
-uses the same connection for the optional Onlysleep and RedstoneReboot bridges.
+or `ZDiscordProvider.get()`. The API queues plain messages and rich `EmbedData`
+objects to any configured Discord channel path, reports server platform details
+through `getServerInfo()` (software, Minecraft and Java versions, mod loaders,
+hybrid flag), lists active modules with `getActiveModules()`, unlinks accounts
+with `unlinkAccount(UUID)`, and broadcasts to Minecraft with
+`broadcastToMinecraft(String)`. ZDiscord itself uses the same Discord connection
+for the optional Onlysleep and RedstoneReboot bridges.
+
+Bukkit events in `dev.demonz.zdiscord.api.events`:
+
+- `ZDiscordPlayerLinkEvent` — account linked or unlinked.
+- `ZDiscordAccountUnlinkEvent` — account unlinked.
+- `ZDiscordStatUpdateEvent` — a leaderboard stat is about to change (cancellable).
+- `ZDiscordChatEvent` — chat moving in either direction between Minecraft and Discord (cancellable, message editable).
+- `ZDiscordBroadcastEvent` — a broadcast from the API to Minecraft (cancellable, message editable).
+- `ZDiscordTicketEvent` — ticket opened or closed.
+- `ZDiscordReloadEvent` — configuration reloaded.
+- `ZDiscordReadyEvent` — Discord bot connected and ready.
+- `ZDiscordFollowEvent` — a player followed or unfollowed another.
 
 ## License
 

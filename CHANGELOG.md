@@ -2,6 +2,44 @@
 
 All notable changes to ZDiscord are documented here.
 
+## [1.6.0] - 2026-12-20
+
+### Added
+- **Minecraft Java Edition 26.x support (up to 26.4.1)**: Built and tested against Paper `26.4.1.build.77-alpha` and Spigot `26.4.1-R0.1-SNAPSHOT` on Java 25, supporting Java Edition 26.1 through 26.4.1 with `api-version: '26.1'`.
+- **Native Fabric, NeoForge, and Forge mod builds (full 26.x)**: Server-side mods cover Minecraft `26.1`, `26.1.1`, `26.1.2`, `26.2`, `26.3`, `26.4`, and `26.4.1` without Bukkit (5 Fabric JARs where `26.1.2` covers `26.1`-`26.1.2`, 7 NeoForge JARs, and 7 Forge JARs for Forge 62 through 68). They share 16 pure-Java plugin helpers (`PanelMessage`, `TicketTranscript`, `TicketTranscriptService`, `TicketCounts`, `TicketState`, `FollowerStore`, `HalloweenHunt`, `HalloweenWindow`, `HalloweenEasterEgg`, `FestivalCalendar`, `LuckPermsBridge`, `ModLoaderRuntime`, `PlaytimeTracker`, `HeadUtil`, `SerialTaskQueue`, `StorageManager`), a loader-agnostic core, and a shared Minecraft layer with `mc261` and `mc264` compatibility shims for `ParseResults` vs `ParseBox.Result` and `DisplayInfo.getTitle()` vs `title()`. All three loaders ship all 20 modules, all 18 Discord slash commands, and all in-game commands (`/zdiscord` / `/zd`, `/link`, `/discord`, `/sc`, `/confess`), including webhook avatars, reply quotes, clickable attachments, live Fabric advancement detection via mixin, pre-login link and anti-raid enforcement, tickets with transcripts, leaderboards, live stats, status and performance panels, staff chat with chat cancellation, confessions, console streaming, command logger, voice status, reaction roles, CraftyAI, `/setup` wizard, Halloween and Winter hunts, role sync, and festival countdowns.
+- **Mod-loader and hybrid server support**: `ServerPlatform` detects Paper, Folia, Purpur, Spigot, and hybrid software (Youer, Cardboard, Mohist, Arclight, Magma) alongside Fabric, Quilt, NeoForge, and Forge class presence.
+- **Runtime mod-loader inspection**: ZDiscord probes Fabric, Quilt, NeoForge, and Forge at runtime (reflectively, including Forge 67/68 static `ModList.getMods()`), showing loader versions and loaded mod counts in startup logs, `/zdiscord status`, `/zdiscord diagnostics`, `/zdiscord dump`, and `ServerInfo.getLoaderVersions()` / `getLoadedMods()` / `isModLoaded(String)`.
+- **Discord to LuckPerms role sync**: New `role-sync` module maps Discord roles to LuckPerms groups (`discord-to-minecraft`, `minecraft-to-discord`, or `both`), syncs on link, join, Discord role changes, and on an interval, grants an optional linked group (`role-sync.linked-group`), and removes synced groups or roles on unlink when `remove-on-unlink` is enabled. Manage it with `/zdiscord roles [status|list|sync [player]]` (permission `zdiscord.roles`).
+- **Festival countdowns and wishes**: New `festivals` module ships a configurable event list (Christmas, New Year, Halloween, Valentine's Day, St. Patrick's Day, and April Fools' Day by default). Console countdowns run for 30 days before each festival (`festivals.countdown-days`) and stop after the festival day. On the festival day, wishes go to the console, in-game admins (`festivals.admin-permission`), and the admin Discord channel (`festivals.admin-channel`, falling back to `channels.admin`, then `staff-chat.channel`). Check dates with `/zdiscord festivals [status|<festival>]` or Discord `/festivals`.
+- **Winter seasonal event**: A configurable snowflake mob hunt mirroring the Halloween event with its own `winter.*` settings, `winter-*` messages, and separate scores. Active by default from December 15 through January 5 (`winter.window-start: "12-15"`, `winter.window-end: "01-05"`), with countdown, opening and finale announcements, live standings panel, milestones, opt-in cosmetics, and winner/participant rewards.
+- In-game `/zdiscord winter [status|top]` with permission `zdiscord.winter`, and Discord `/winter` slash command.
+- `/zdiscord unlink [player]` and Discord `/unlink` account unlinking.
+- Rotating Discord bot activity through `bot.activity.rotation` and `bot.activity.rotation-interval-seconds`.
+- New API events: `ZDiscordAccountUnlinkEvent`, `ZDiscordChatEvent` (cancellable, editable both directions), `ZDiscordBroadcastEvent` (cancellable, editable), `ZDiscordTicketEvent`, `ZDiscordReloadEvent`, and `ZDiscordReadyEvent`.
+- API methods and model: `getServerInfo()` returning `ServerInfo`, `getActiveModules()`, `unlinkAccount(UUID)`, and `broadcastToMinecraft(String)`.
+- Seasonal hunt infrastructure accepts configurable stat/marker prefixes and configuration sections, and `SoundUtil` resolves sound names through the registry instead of deprecated enum lookups.
+
+### Changed
+- Configuration schema version bumped to 18. Migration preserves existing values and adds `winter`, activity rotation, `role-sync`, and `festivals` defaults automatically on startup or `/zdiscord reload`.
+- Startup banner has 20 module slots and displays detected server software, Minecraft version, Java major version, and mod loaders.
+- Update checks query both the DemonZ API (`current_version`, `platform`, `mc`, `channel`) and Modrinth (`loaders`, `game_versions`) and pick the newer compatible release.
+- Minimum runtime requirements are now Java 25 and Minecraft Java Edition 26.1 through 26.4.1 (drops Minecraft 1.20 through 1.21.11).
+- Halloween sound configuration accepts normalized sound names such as `block.snow.place` or `minecraft:ambient.cave`.
+- GitHub Actions builds and tests the plugin plus all 19 Fabric, NeoForge, and Forge JARs across Minecraft `26.1` through `26.4.1` and attaches all 20 JARs with SHA-256 checksums on tagged releases.
+
+### Fixed
+- Mod advancement handling now sends non-recipe advancements and badges server-first or rare unlocks instead of dropping common advancements.
+- Mod Discord-to-Minecraft chat relay no longer logs a duplicate `[Discord]` line to the server console.
+- Mod gateway ready handling now runs on the scheduler pool instead of blocking JDA's WebSocket thread during `LOADING_SUBSYSTEMS`, and `BotManager.isConnecting()` suppresses false `Failed to connect to Discord` errors when JDA finishes connecting in the background.
+- Mod seasonal hunt messages match all bundled `halloween-*` and `winter-*` keys in `messages.yml`, and `/zdiscord embed` strips outer quotes around descriptions.
+- Plugin death embeds include a consistent `Player Died` title matching the native mod embeds.
+- Replaced the removed `Sound.valueOf` enum lookup in the Halloween module with registry-backed resolution so Minecraft 26.x sound lookup works without deprecation warnings.
+- `ModLoaderRuntime` falls back to static `ModList.getMods()` for Forge 62 through 68 where `ModList.get()` is absent.
+- Seasonal event startup logs format dates as `MM-DD` (for example `12-15 to 01-05`) instead of `MonthDay.toString()` (`--12-15 to --01-05`).
+- Added per-version `pack.mcmeta` resources to the Forge JARs, clearing the `Could not find resource pack` startup warning across Forge 62 through 68.
+- Excluded transitive `slf4j-api` from `:common` and `JDA` inside `:neoforge` so NeoForge builds honor Minecraft's strict `slf4j-api` version pins.
+- Marked `mods/gradlew` executable (`100755`) in Git.
+
 ## [1.5.0] - 2026-10-11
 
 ### Added

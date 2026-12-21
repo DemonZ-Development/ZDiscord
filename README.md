@@ -271,3 +271,11 @@ Bukkit events in `dev.demonz.zdiscord.api.events`:
 Apache License 2.0 — see [LICENSE](LICENSE).
 
 Made by [**DemonZ Development**](https://demonz.org)
+
+---
+
+## Sponsored By
+
+[![Nexeu Hosting](https://whodoesntloveavatars.s3.fra.databucket.eu/assets/promo.png)](https://nexeu.zip)
+
+Server hosting for this project is sponsored by [Nexeu Hosting](https://nexeu.zip).

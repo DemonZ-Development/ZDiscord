@@ -34,3 +34,11 @@ For the latest jars and quick updates, head to [demonz.org](https://demonz.org).
 Setup guides, commands, permissions, and developer API docs live on the [wiki](https://github.com/DemonZ-Development/ZDiscord/wiki).
 
 If you hit a bug or have a feature request, [open an issue on GitHub](https://github.com/DemonZ-Development/ZDiscord/issues).
+
+---
+
+## Sponsored By
+
+[![Nexeu Hosting](https://whodoesntloveavatars.s3.fra.databucket.eu/assets/promo.png)](https://nexeu.zip)
+
+Server hosting for this project is sponsored by [Nexeu Hosting](https://nexeu.zip).

@@ -1,48 +1,36 @@
-ZDiscord connects Minecraft and Discord directly. Players chat across both platforms, check who is online, link accounts, open tickets, and view profiles or leaderboards. Staff use the same connection for console logs, alerts, and private staff chat.
+[![ZDiscord](https://raw.githubusercontent.com/DemonZ-Development/ZDiscord/main/assets/banner-card.webp)](https://demonz.org)
+# ZDiscord
 
-### How it fits your server
+ZDiscord connects your Minecraft server to Discord with native JDA 6 slash commands, buttons, and dropdown menus. Chat flows both ways with no required plugin dependencies, alongside tickets, linking, status panels, leaderboards, and seasonal events.
 
-Commands use native Discord slash commands, buttons, and selection menus. One JAR runs on Paper, Folia, and Spigot. You can toggle each module in the configuration.
+It is:
 
-### Features
+* **fast and async** - message delivery runs on a bounded async relay queue with rate-limited webhook retries and region-safe Folia scheduling.
+* **modular** - 20 toggleable modules live in one configuration file, and `/setup` wires up channels from Discord.
+* **cross-loader** - runs on Paper 26.1+, Folia, Spigot 26.1+, and Purpur for Java Edition 26.1 through 26.4.1 (Java 25+), with hybrid server detection (Youer, Cardboard, Mohist, Arclight, Magma) and native server-side Fabric, NeoForge, and Forge builds.
+* **flexible storage** - YAML works out of the box on plugins and mods; optional MySQL 8.0+ bundles the Connector/J driver in the plugin JAR.
+* **skin-aware** - webhooks and profile cards pull restored skins from SkinsRestorer when installed, with Java and Bedrock fallbacks.
+* **free and open source** - released under the Apache License 2.0 with full source code on GitHub.
 
-- **Chat bridge**: Two-way chat with reply context and webhook avatars. Supports SkinsRestorer with Java and Bedrock fallbacks.
-- **Server status**: An updating Discord message showing player count, TPS, and memory usage.
-- **Live stats**: Combined panel showing online players, server performance, and current leaders.
-- **Console streaming**: Forwards server console logs to a Discord channel.
-- **Account linking**: One-time codes link Discord and Minecraft accounts, with optional link-to-join enforcement.
-- **Staff chat**: `/sc` toggles a staff-only channel bridged to Discord.
-- **Tickets**: Players open private support channels from Discord buttons or `/ticket`, with inactivity auto-close, staff claims, and full chronological transcripts.
-- **Leaderboards**: Track kills, deaths, and playtime with paging, stat switching, and timed refreshes.
-- **Event messages**: Posts joins, quits, deaths, and advancements to Discord.
-- **Performance monitor**: Tracks TPS and memory over time with configurable alerts.
-- **Anti-raid**: Detects mass joins and triggers automated lockdown when needed.
-- **Command logger**: Logs watched and critical commands to a staff channel.
-- **Voice status**: Shows a tab-list indicator when linked players join a Discord voice channel.
-- **Reaction roles**: Maps message reactions to Discord roles and in-game permissions.
-- **Player profiles**: `/profile [player]` shows an embed with the player avatar, NameMC link, stats, and a follow button.
-- **Follow system**: Get DM notifications when followed players join. Manage subscriptions with `/following` and `/unfollow`.
-- **Anonymous confessions**: `/confess` posts to a designated channel with cooldowns and customizable embeds.
-- **Setup wizard**: `/setup` configures channels and roles directly from Discord.
-- **Halloween event**: A configurable seasonal mob hunt with points, standings, milestones, and finale rewards. Check progress with `/zdiscord halloween` in-game or `/halloween` in Discord. Disable with `halloween.enabled: false`.
-- **Plugin bridges**: Forwards Onlysleep and RedstoneReboot messages through your existing bot connection.
+### Also Included
 
-### Requirements
+* **Two-way chat and staff tools** - webhook chat bridge with reply quotes and clickable attachments, `/sc` staff chat, console streaming with an allowlist for `!` commands, anti-raid lockdown, and command logging.
+* **Tickets and linking** - private support channels with category dropdowns, persistent staff claims, 48-hour inactivity auto-close (`0` disables), and split Markdown transcripts; one-time link codes with optional `linking.required: false` enforcement.
+* **Stats, profiles, and socials** - auto-updating server status and live stats embeds, paginated leaderboards, `/profile [player]` cards with NameMC links, player follow join DMs, voice-channel tab indicators, and anonymous `/confess` (off until `channels.confessions` is set).
+* **Events and role sync** - Halloween (`10-31`) and Winter (`12-15` to `01-05`) mob hunts with opt-in cosmetics (`cosmetics.enabled: false`), yearly festival countdowns sending wishes to console and admins only, and bidirectional Discord to LuckPerms role sync (`mappings: []` by default).
+* **Optional integrations** - built-in hooks for LuckPerms, SkinsRestorer, Floodgate, Geyser-Spigot, Onlysleep, and RedstoneReboot. `craftyai.enabled` ships `false` and requires an API key and endpoint.
 
-- Java 17 or newer
-- Paper 1.20.4 or newer, Folia, or Spigot 1.20.4 or newer
-- A Discord bot token with **Server Members** and **Message Content** intents enabled
-- MySQL 8.0 or newer only when using the optional MySQL storage backend
+For full command tables, permissions, and configuration details, see the [GitHub Wiki](https://github.com/DemonZ-Development/ZDiscord/wiki).
 
-### Installation
+### Quick Start
+1. Drop `ZDiscord-1.6.0.jar` into `plugins/` (or the matching `ZDiscord-<loader>-<mc>-1.6.0.jar` into `mods/` on Java 25; Fabric requires Fabric Loader 0.18.4+ and Fabric API).
+2. Start the server once to create `config.yml` and `messages.yml` (under `plugins/ZDiscord/` or `config/zdiscord/`).
+3. Set `bot.token` and `bot.guild-id` (with Server Members and Message Content intents enabled), then restart.
+4. Run `/setup` in Discord to pick channels and roles, or edit `config.yml` and run `/zdiscord reload`.
 
-1. Download `ZDiscord-1.5.0.jar` from the releases page.
-2. Place the JAR in your server's `plugins/` directory.
-3. Start the server to generate the default `config.yml` and `messages.yml`.
-4. Open `plugins/ZDiscord/config.yml` and set your bot token and Discord server ID.
-5. Restart the server.
-6. Run `/setup` in Discord to choose channels and roles.
+### Useful Links
+For the latest jars and quick updates, head to [demonz.org](https://demonz.org).
 
-### Configuration
+Setup guides, commands, permissions, and developer API docs live on the [wiki](https://github.com/DemonZ-Development/ZDiscord/wiki).
 
-All settings live in `plugins/ZDiscord/config.yml`. User-facing Minecraft text is in `messages.yml`. YAML storage works without a database; MySQL is available when you need shared or larger-scale storage.
+If you hit a bug or have a feature request, [open an issue on GitHub](https://github.com/DemonZ-Development/ZDiscord/issues).

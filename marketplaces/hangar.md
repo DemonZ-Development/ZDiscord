@@ -23,7 +23,7 @@ It is:
 For full command tables, permissions, and configuration details, see the [GitHub Wiki](https://github.com/DemonZ-Development/ZDiscord/wiki). Dedicated server-side builds for Fabric, NeoForge, and Forge also ship alongside the plugin.
 
 ### Quick Start
-1. Drop `ZDiscord-1.6.0.jar` into your server's `plugins/` folder (requires Java 25 and Minecraft 26.1 through 26.4.1).
+1. Drop `ZDiscord-1.6.1.jar` into your server's `plugins/` folder (requires Java 25 and Minecraft 26.1 through 26.4.1).
 2. Start the server once to create `plugins/ZDiscord/config.yml` and `messages.yml`.
 3. Set `bot.token` and `bot.guild-id` (with Server Members and Message Content intents enabled), then restart.
 4. Run `/setup` in Discord to assign channels and roles, or edit `config.yml` and run `/zdiscord reload`.

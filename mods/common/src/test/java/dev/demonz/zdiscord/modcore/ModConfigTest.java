@@ -8,6 +8,9 @@ import java.nio.file.Path;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ModConfigTest {
@@ -15,14 +18,60 @@ class ModConfigTest {
     private static final Logger LOG = Logger.getLogger("ModConfigTest");
 
     @Test
+    void usesNamespacedDefaultConfigResource() {
+        assertNull(ModConfig.class.getResource("/config.yml"));
+        assertNotNull(ModConfig.class.getResource(ModConfig.DEFAULT_CONFIG_RESOURCE));
+    }
+
+    @Test
     void createsDefaultConfigAtCurrentVersion(@TempDir Path tmp) {
         ModConfig config = new ModConfig(tmp, LOG);
         assertEquals(18, config.version());
         assertEquals(ModConfig.CURRENT_VERSION, config.version());
         assertTrue(Files.exists(tmp.resolve("zdiscord").resolve("config.yml")));
+        assertEquals("YOUR_BOT_TOKEN_HERE", config.getString("bot.token"));
+        assertEquals("YOUR_GUILD_ID_HERE", config.getString("bot.guild-id"));
+        assertEquals("YOUR_CHAT_CHANNEL_ID", config.getString("channels.chat"));
         assertEquals(30, config.getInt("festivals.countdown-days", 0));
         assertTrue(config.getBoolean("role-sync.enabled", false));
         assertTrue(config.getBoolean("festivals.enabled", false));
+    }
+
+    @Test
+    void recoversFromForeignFloodgateConfig(@TempDir Path tmp) throws Exception {
+        Path dir = tmp.resolve("zdiscord");
+        Files.createDirectories(dir);
+        String foreign = """
+                key-file-name: key.pem
+                username-prefix: .
+                replace-spaces: true
+                disconnect:
+                  invalid-key: Please connect through the official Geyser
+                  invalid-arguments-length: Expected {} arguments, got {}. Is Geyser up-to-date?
+                player-link:
+                  enabled: true
+                  require-link: false
+                  enable-own-linking: false
+                  allowed: true
+                  link-code-timeout: 300
+                  type: sqlite
+                  enable-global-linking: true
+                metrics:
+                  enabled: true
+                  uuid: ${metrics.uuid}
+                config-version: 18
+                """;
+        Files.writeString(dir.resolve("config.yml"), foreign);
+
+        ModConfig config = new ModConfig(tmp, LOG);
+
+        assertEquals("YOUR_BOT_TOKEN_HERE", config.getString("bot.token"));
+        assertEquals("YOUR_GUILD_ID_HERE", config.getString("bot.guild-id"));
+        assertEquals("YOUR_CHAT_CHANNEL_ID", config.getString("channels.chat"));
+        assertFalse(config.contains("key-file-name"));
+        assertFalse(config.contains("player-link"));
+        assertTrue(Files.exists(dir.resolve("config.yml.bak")));
+        assertEquals(foreign, Files.readString(dir.resolve("config.yml.bak")));
     }
 
     @Test

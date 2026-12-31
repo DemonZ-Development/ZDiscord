@@ -46,7 +46,7 @@ For full command tables and configuration details, see the [URL=https://github.c
 
 [SIZE=4][B]Quick Start[/B][/SIZE]
 [LIST=1]
-[*]Drop [ICODE]ZDiscord-1.6.0.jar[/ICODE] into your server's [ICODE]plugins/[/ICODE] folder (requires Java 25 and Minecraft 26.1 through 26.4.1).
+[*]Drop [ICODE]ZDiscord-1.6.1.jar[/ICODE] into your server's [ICODE]plugins/[/ICODE] folder (requires Java 25 and Minecraft 26.1 through 26.4.1).
 [*]Start the server once to generate [ICODE]plugins/ZDiscord/config.yml[/ICODE] and [ICODE]messages.yml[/ICODE].
 [*]Set [ICODE]bot.token[/ICODE] and [ICODE]bot.guild-id[/ICODE] (with Server Members and Message Content intents enabled), then restart.
 [*]Run [ICODE]/setup[/ICODE] in Discord to pick channels and roles, or edit [ICODE]config.yml[/ICODE] and run [ICODE]/zdiscord reload[/ICODE].

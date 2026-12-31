@@ -19,6 +19,7 @@ import java.util.logging.Logger;
 public final class ModConfig {
 
     public static final int CURRENT_VERSION = 18;
+    static final String DEFAULT_CONFIG_RESOURCE = "/dev/demonz/zdiscord/defaults/config.yml";
 
     private final Path file;
     private final Logger logger;
@@ -45,11 +46,31 @@ public final class ModConfig {
                 loaded = readMap(reader);
             }
             root = loaded == null ? new LinkedHashMap<>() : loaded;
+            if (isForeignFloodgateConfig(root)) {
+                Path backup = file.resolveSibling("config.yml.bak");
+                Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
+                if (copyDefault()) {
+                    logger.warning("Detected a foreign config.yml from an earlier resource collision. Backed it up to "
+                            + backup.getFileName() + " and restored default ZDiscord config.yml.");
+                    try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                        loaded = readMap(reader);
+                    }
+                    root = loaded == null ? new LinkedHashMap<>() : loaded;
+                }
+            }
             migrate();
         } catch (IOException failure) {
             logger.warning("Could not load config.yml: " + failure.getMessage());
             root = defaults();
         }
+    }
+
+    private boolean isForeignFloodgateConfig(Map<String, Object> map) {
+        return map.containsKey("key-file-name")
+                && map.containsKey("player-link")
+                && map.get("disconnect") instanceof Map<?, ?>
+                && !map.containsKey("bot")
+                && !map.containsKey("channels");
     }
 
     private void migrate() {
@@ -68,8 +89,11 @@ public final class ModConfig {
     }
 
     private Map<String, Object> defaults() {
-        try (InputStream in = ModConfig.class.getResourceAsStream("/config.yml")) {
-            if (in == null) return new LinkedHashMap<>();
+        try (InputStream in = ModConfig.class.getResourceAsStream(DEFAULT_CONFIG_RESOURCE)) {
+            if (in == null) {
+                logger.warning("Bundled default config resource not found: " + DEFAULT_CONFIG_RESOURCE);
+                return new LinkedHashMap<>();
+            }
             try (Reader reader = new java.io.InputStreamReader(in, StandardCharsets.UTF_8)) {
                 Map<String, Object> map = readMap(reader);
                 return map == null ? new LinkedHashMap<>() : map;
@@ -80,11 +104,14 @@ public final class ModConfig {
         }
     }
 
-    private void copyDefault() throws IOException {
-        try (InputStream in = ModConfig.class.getResourceAsStream("/config.yml")) {
-            if (in != null) {
-                Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
+    private boolean copyDefault() throws IOException {
+        try (InputStream in = ModConfig.class.getResourceAsStream(DEFAULT_CONFIG_RESOURCE)) {
+            if (in == null) {
+                logger.warning("Bundled default config resource not found: " + DEFAULT_CONFIG_RESOURCE);
+                return false;
             }
+            Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
+            return true;
         }
     }
 

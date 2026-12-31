@@ -16,6 +16,8 @@ import java.util.logging.Logger;
 
 public final class ModMessages {
 
+    static final String DEFAULT_MESSAGES_RESOURCE = "/dev/demonz/zdiscord/defaults/messages.yml";
+
     private final Path file;
     private final Logger logger;
     private Map<String, Object> user = new LinkedHashMap<>();
@@ -32,8 +34,13 @@ public final class ModMessages {
         try {
             Files.createDirectories(file.getParent());
             if (!Files.exists(file)) {
-                try (InputStream in = ModMessages.class.getResourceAsStream("/messages.yml")) {
-                    if (in != null) Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
+                try (InputStream in = ModMessages.class.getResourceAsStream(DEFAULT_MESSAGES_RESOURCE)) {
+                    if (in != null) {
+                        Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
+                    } else {
+                        logger.warning("Bundled default messages resource not found: "
+                                + DEFAULT_MESSAGES_RESOURCE);
+                    }
                 }
             }
             if (Files.exists(file)) {
@@ -48,8 +55,12 @@ public final class ModMessages {
     }
 
     private Map<String, Object> bundled() {
-        try (InputStream in = ModMessages.class.getResourceAsStream("/messages.yml")) {
-            if (in == null) return new LinkedHashMap<>();
+        try (InputStream in = ModMessages.class.getResourceAsStream(DEFAULT_MESSAGES_RESOURCE)) {
+            if (in == null) {
+                logger.warning("Bundled default messages resource not found: "
+                        + DEFAULT_MESSAGES_RESOURCE);
+                return new LinkedHashMap<>();
+            }
             try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
                 Map<String, Object> map = readMap(reader);
                 return map == null ? new LinkedHashMap<>() : map;

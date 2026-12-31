@@ -2,6 +2,17 @@
 
 All notable changes to ZDiscord are documented here.
 
+## [1.6.1] - 2026-12-31
+
+### Fixed
+- Fixed a classpath resource collision on Fabric (and shared classloader mod environments) where bundled root `/config.yml` and `/messages.yml` could be shadowed by another mod such as Floodgate, causing ZDiscord to copy Floodgate's `config.yml` into `config/zdiscord/config.yml` and stamp `config-version: 18` onto it. Native mod builds (Fabric, NeoForge, and Forge) now package and load defaults from `/dev/demonz/zdiscord/defaults/config.yml` and `/dev/demonz/zdiscord/defaults/messages.yml` with no root `config.yml` or `messages.yml` in the mod JARs (the Bukkit plugin JAR layout is unchanged).
+- Added automatic recovery for servers upgrading from `1.6.0` with a collided Floodgate config in `config/zdiscord/config.yml`: when the file contains `key-file-name`, `player-link`, and a `disconnect` map without `bot` or `channels`, ZDiscord backs it up to `config.yml.bak` and restores its default `config.yml`.
+- Logged warnings when bundled default mod `config.yml` or `messages.yml` resources cannot be loaded.
+- Added unit tests covering namespaced mod resource loading and recovery from a Floodgate-collided `config.yml`.
+
+### Changed
+- Clarified installation and configuration paths in `README.md`, `marketplaces/modrinth.md`, and `marketplaces/curseforge.md` so plugin servers (`plugins/ZDiscord/config.yml`) and native mod servers (`config/zdiscord/config.yml`, including Fabric `26.1.2` covering `26.1`-`26.1.2` and `channels.chat` setup) are listed explicitly.
+
 ## [1.6.0] - 2026-12-20
 
 ### Added

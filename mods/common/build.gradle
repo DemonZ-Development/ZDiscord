@@ -27,11 +27,13 @@ tasks.register('preparePluginSources', Sync) {
 sourceSets {
     main {
         java.srcDir generatedSources
-        resources {
-            srcDir rootProject.file('../src/main/resources')
-            include 'config.yml'
-            include 'messages.yml'
-        }
+    }
+}
+
+tasks.named('processResources') {
+    from(rootProject.file('../src/main/resources')) {
+        include 'config.yml', 'messages.yml'
+        into 'dev/demonz/zdiscord/defaults'
     }
 }
 

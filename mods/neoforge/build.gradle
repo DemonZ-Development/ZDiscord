@@ -8,10 +8,13 @@ sourceSets {
     main {
         java.srcDir rootProject.file('common/src/main/java')
         java.srcDir project(':common').file('build/generated/sources/plugin')
-        resources {
-            srcDir rootProject.file('../src/main/resources')
-            exclude 'plugin.yml'
-        }
+    }
+}
+
+tasks.named('processResources') {
+    from(rootProject.file('../src/main/resources')) {
+        include 'config.yml', 'messages.yml'
+        into 'dev/demonz/zdiscord/defaults'
     }
 }
 

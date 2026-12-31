@@ -9,12 +9,20 @@ import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ModMessagesAndStorageTest {
 
     private static final Logger LOG = Logger.getLogger("ModMessagesAndStorageTest");
     private static final UUID PLAYER = UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
+
+    @Test
+    void usesNamespacedDefaultMessagesResource() {
+        assertNull(ModMessages.class.getResource("/messages.yml"));
+        assertNotNull(ModMessages.class.getResource(ModMessages.DEFAULT_MESSAGES_RESOURCE));
+    }
 
     @Test
     void bundledMessagesLoadWithPrefixAndLegacyTranslation(@TempDir Path tmp) {

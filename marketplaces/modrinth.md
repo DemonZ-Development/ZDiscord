@@ -23,10 +23,10 @@ It is:
 For full command tables, permissions, and configuration details, see the [GitHub Wiki](https://github.com/DemonZ-Development/ZDiscord/wiki).
 
 ### Quick Start
-1. Drop `ZDiscord-1.6.0.jar` into `plugins/` (or the matching `ZDiscord-<loader>-<mc>-1.6.0.jar` into `mods/` on Java 25; Fabric requires Fabric Loader 0.18.4+ and Fabric API).
-2. Start the server once to create `config.yml` and `messages.yml` (under `plugins/ZDiscord/` or `config/zdiscord/`).
-3. Set `bot.token` and `bot.guild-id` (with Server Members and Message Content intents enabled), then restart.
-4. Run `/setup` in Discord to pick channels and roles, or edit `config.yml` and run `/zdiscord reload`.
+1. Drop `ZDiscord-1.6.1.jar` into `plugins/` (Paper, Folia, Spigot, Purpur) or the matching `ZDiscord-<loader>-<mc>-1.6.1.jar` into `mods/` (Fabric, NeoForge, Forge on Java 25; Fabric requires Fabric Loader 0.18.4+ and Fabric API, and `26.1.2` covers `26.1`-`26.1.2`).
+2. Start the server once to generate `config.yml` and `messages.yml` in `plugins/ZDiscord/` (plugins) or `config/zdiscord/` (mods).
+3. In that `config.yml`, set `bot.token` (with Server Members and Message Content intents enabled in the Discord Developer Portal), `bot.guild-id`, and `channels.chat`, then restart.
+4. Run `/setup` in Discord to pick the remaining channels and roles, or edit `config.yml` and run `/zdiscord reload`.
 
 ### Useful Links
 For the latest jars and quick updates, head to [demonz.org](https://demonz.org).

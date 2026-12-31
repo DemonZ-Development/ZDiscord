@@ -78,10 +78,10 @@ Discord attachments appear as individual clickable Minecraft links. `chat.attach
 
 ## Installation
 
-1. Download `ZDiscord-1.6.0.jar` from the [Releases](https://github.com/DemonZ-Development/ZDiscord/releases) page.
-2. Place the JAR in your server's `plugins/` directory.
-3. Start the server to generate the default `config.yml` and `messages.yml`.
-4. Open `plugins/ZDiscord/config.yml` and set:
+1. Download `ZDiscord-1.6.1.jar` for Bukkit servers, or the matching `ZDiscord-<loader>-<mc>-1.6.1.jar` for native Fabric, NeoForge, or Forge servers, from the [Releases](https://github.com/DemonZ-Development/ZDiscord/releases) page.
+2. Place the JAR in `plugins/` (Paper, Folia, Spigot, Purpur) or `mods/` (Fabric, NeoForge, Forge).
+3. Start the server once to generate the default `config.yml` and `messages.yml`.
+4. Open `plugins/ZDiscord/config.yml` (or `config/zdiscord/config.yml` on Fabric, NeoForge, and Forge) and set:
    - `bot.token` — your bot token
    - `bot.guild-id` — your Discord server ID
    - `channels.chat` — the channel ID for chat bridge
@@ -90,7 +90,7 @@ Discord attachments appear as individual clickable Minecraft links. `chat.attach
 
 ## Configuration
 
-All configuration lives in `plugins/ZDiscord/config.yml`. Summary of major sections:
+All configuration lives in `plugins/ZDiscord/config.yml` on plugin servers and `config/zdiscord/config.yml` on native mod servers. Summary of major sections:
 
 | Section | Purpose |
 |---|---|
@@ -226,7 +226,7 @@ cd ZDiscord
 mvn clean package
 ```
 
-The shaded JAR is written to `target/ZDiscord-1.6.0.jar`.
+The shaded JAR is written to `target/ZDiscord-1.6.1.jar`.
 
 Native mod builds are Gradle projects under `mods/`:
 
